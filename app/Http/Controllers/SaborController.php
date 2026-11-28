@@ -65,6 +65,11 @@ class SaborController extends Controller
     {
         $dados = $request->validated();
         $sabor->update($dados);
+
+        if (!$sabor->ativo) {
+            $sabor->produtos()->where('ativo', true)->update(['ativo' => false]);
+        }
+
         $sabor->loadCount('produtos');
 
         return response()->json([
@@ -83,6 +88,10 @@ class SaborController extends Controller
     {
         $sabor->ativo = !$sabor->ativo;
         $sabor->save();
+
+        if (!$sabor->ativo) {
+            $sabor->produtos()->where('ativo', true)->update(['ativo' => false]);
+        }
 
         $status = $sabor->ativo ? 'ativado' : 'desativado';
 
@@ -103,9 +112,10 @@ class SaborController extends Controller
         if ($sabor->produtos()->exists()) {
             $sabor->ativo = false;
             $sabor->save();
+            $sabor->produtos()->where('ativo', true)->update(['ativo' => false]);
 
             return response()->json([
-                'message' => 'O sabor possui produtos vinculados e foi desativado em vez de excluído.',
+                'message' => 'O sabor possui produtos vinculados e foi desativado junto com seus produtos em vez de excluído.',
                 'action'  => 'deactivated',
             ]);
         }

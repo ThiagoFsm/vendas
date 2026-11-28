@@ -188,6 +188,92 @@ export default {
             this.filtroTipoProduto = '';
         },
 
+        tipoSeraInativado(tipo) {
+            const eraAtivo = Boolean(this.snapshotOriginal.tipoProdutos[tipo.id]);
+            return eraAtivo && !Boolean(tipo.ativo);
+        },
+
+        tipoSeraAtivado(tipo) {
+            const eraAtivo = Boolean(this.snapshotOriginal.tipoProdutos[tipo.id]);
+            return !eraAtivo && Boolean(tipo.ativo);
+        },
+
+        resumoVinculosTipo(tipoId) {
+            const tipoIdNum = Number(tipoId);
+            const tiposAtivosRestantes = new Set(
+                this.tipoProdutos
+                    .filter(t => Boolean(t.ativo))
+                    .map(t => Number(t.id))
+            );
+
+            const produtosDoTipo = this.produtos.filter(p => Number(p.tipo_produto_id) === tipoIdNum);
+            const saboresDoTipo = new Set(produtosDoTipo.map(p => Number(p.sabor_id)).filter(Boolean));
+            const tamanhosDoTipo = new Set(produtosDoTipo.map(p => Number(p.tamanho_id)).filter(Boolean));
+
+            const produtosEmOutrosTiposAtivos = this.produtos.filter(
+                p => tiposAtivosRestantes.has(Number(p.tipo_produto_id))
+            );
+            const saboresEmOutroTipoAtivo = new Set(
+                produtosEmOutrosTiposAtivos.map(p => Number(p.sabor_id)).filter(Boolean)
+            );
+            const tamanhosEmOutroTipoAtivo = new Set(
+                produtosEmOutrosTiposAtivos.map(p => Number(p.tamanho_id)).filter(Boolean)
+            );
+
+            let saboresInativar = 0;
+            let saboresMantidos = 0;
+            saboresDoTipo.forEach(id => {
+                if (saboresEmOutroTipoAtivo.has(id)) {
+                    saboresMantidos += 1;
+                } else {
+                    saboresInativar += 1;
+                }
+            });
+
+            let tamanhosInativar = 0;
+            tamanhosDoTipo.forEach(id => {
+                if (!tamanhosEmOutroTipoAtivo.has(id)) {
+                    tamanhosInativar += 1;
+                }
+            });
+
+            return {
+                produtos: produtosDoTipo.length,
+                sabores: saboresInativar,
+                saboresMantidos,
+                tamanhos: tamanhosInativar
+            };
+        },
+
+        totalSaboresInativosPorTipo(tipoId) {
+            const saborIdsDoTipo = new Set(
+                this.produtos
+                    .filter(p => Number(p.tipo_produto_id) === Number(tipoId))
+                    .map(p => Number(p.sabor_id))
+                    .filter(Boolean)
+            );
+
+            return this.sabores.filter(s => saborIdsDoTipo.has(Number(s.id)) && !Boolean(s.ativo)).length;
+        },
+
+        saborSeraInativado(sabor) {
+            const eraAtivo = Boolean(this.snapshotOriginal.sabores[sabor.id]);
+            return eraAtivo && !Boolean(sabor.ativo);
+        },
+
+        totalProdutosPorSabor(saborId) {
+            return this.produtos.filter(p => Number(p.sabor_id) === Number(saborId)).length;
+        },
+
+        tamanhoSeraInativado(tamanho) {
+            const eraAtivo = Boolean(this.snapshotOriginal.tamanhos[tamanho.id]);
+            return eraAtivo && !Boolean(tamanho.ativo);
+        },
+
+        totalProdutosPorTamanho(tamanhoId) {
+            return this.produtos.filter(p => Number(p.tamanho_id) === Number(tamanhoId)).length;
+        },
+
         aplicarDados(dados) {
             this.tipoProdutos = (dados.tipoProdutos || []).map(item => ({
                 ...item,

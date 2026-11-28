@@ -81,14 +81,36 @@ class PedidoService
 
     public function gerenciarDependencias($idCliente = null): array
     {
+        $produtosAtivos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
+            ->where('ativo', true)
+            ->whereHas('tipoProduto', fn ($query) => $query->where('ativo', true))
+            ->whereHas('sabor', fn ($query) => $query->where('ativo', true))
+            ->whereHas('tamanho', fn ($query) => $query->where('ativo', true))
+            ->get();
+
         $dependencias = [];
         $dependencias['cliente'] = !is_null($idCliente)
             ? Cliente::with('vendedor')->find($idCliente)
             : session('cliente_pendente_pedido');
-        $dependencias['produtos'] = Produto::with(['tipoProduto', 'sabor', 'tamanho'])->where('ativo', true)->get();
-        $dependencias['tipoProdutos'] = TipoProduto::where('ativo', true)->get();
-        $dependencias['sabores'] = Sabor::where('ativo', true)->get();
-        $dependencias['tamanhos'] = Tamanho::where('ativo', true)->get();
+        $dependencias['produtos'] = $produtosAtivos;
+        $dependencias['tipoProdutos'] = $produtosAtivos
+            ->pluck('tipoProduto')
+            ->filter()
+            ->unique('id')
+            ->sortBy('id')
+            ->values();
+        $dependencias['sabores'] = $produtosAtivos
+            ->pluck('sabor')
+            ->filter()
+            ->unique('id')
+            ->sortBy('id')
+            ->values();
+        $dependencias['tamanhos'] = $produtosAtivos
+            ->pluck('tamanho')
+            ->filter()
+            ->unique('id')
+            ->sortBy('id')
+            ->values();
         $dependencias['vendedores'] = Vendedor::all();
         $dependencias['bairros'] = Bairro::all();
 

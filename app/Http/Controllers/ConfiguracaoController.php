@@ -49,25 +49,7 @@ class ConfiguracaoController extends Controller
             'produtos.*.valor_produto' => 'sometimes|nullable',
         ]);
 
-        DB::transaction(function () use ($dados): void {
-            foreach ($dados['tipoProdutos'] ?? [] as $item) {
-                TipoProduto::query()
-                    ->where('id', $item['id'])
-                    ->update(['ativo' => (bool) $item['ativo']]);
-            }
-
-            foreach ($dados['sabores'] ?? [] as $item) {
-                Sabor::query()
-                    ->where('id', $item['id'])
-                    ->update(['ativo' => (bool) $item['ativo']]);
-            }
-
-            foreach ($dados['tamanhos'] ?? [] as $item) {
-                Tamanho::query()
-                    ->where('id', $item['id'])
-                    ->update(['ativo' => (bool) $item['ativo']]);
-            }
-
+        $resumoCascata = DB::transaction(function () use ($dados): array {
             foreach ($dados['produtos'] ?? [] as $item) {
                 $atualizacao = [];
 
@@ -88,10 +70,93 @@ class ConfiguracaoController extends Controller
                         ->update($atualizacao);
                 }
             }
+
+            $saboresInativadosIds = [];
+
+            foreach ($dados['sabores'] ?? [] as $item) {
+                $ativo = (bool) $item['ativo'];
+
+                Sabor::query()
+                    ->where('id', $item['id'])
+                    ->update(['ativo' => $ativo]);
+
+                if (!$ativo) {
+                    $saboresInativadosIds[] = (int) $item['id'];
+                }
+            }
+
+            $tamanhosInativadosIds = [];
+
+            foreach ($dados['tamanhos'] ?? [] as $item) {
+                $ativo = (bool) $item['ativo'];
+
+                Tamanho::query()
+                    ->where('id', $item['id'])
+                    ->update(['ativo' => $ativo]);
+
+                if (!$ativo) {
+                    $tamanhosInativadosIds[] = (int) $item['id'];
+                }
+            }
+
+            $tiposInativadosIds = [];
+            $tiposAtivadosIds = [];
+
+            foreach ($dados['tipoProdutos'] ?? [] as $item) {
+                $ativo = (bool) $item['ativo'];
+
+                TipoProduto::query()
+                    ->where('id', $item['id'])
+                    ->update(['ativo' => $ativo]);
+
+                if ($ativo) {
+                    $tiposAtivadosIds[] = (int) $item['id'];
+                } else {
+                    $tiposInativadosIds[] = (int) $item['id'];
+                }
+            }
+
+            $cascataTipos = $this->inativarVinculosTiposProdutos($tiposInativadosIds);
+            $saboresAtivadosPorTipos = $this->ativarSaboresPorTiposProdutos($tiposAtivadosIds);
+            $produtosInativadosPorSabor = $this->inativarProdutosPorSabores($saboresInativadosIds);
+            $produtosInativadosPorTamanho = $this->inativarProdutosPorTamanhos($tamanhosInativadosIds);
+
+            return [
+                'produtos_inativados' => $cascataTipos['produtos'] + $produtosInativadosPorSabor + $produtosInativadosPorTamanho,
+                'sabores_inativados' => $cascataTipos['sabores'],
+                'tamanhos_inativados' => $cascataTipos['tamanhos'],
+                'sabores_ativados' => $saboresAtivadosPorTipos,
+            ];
         });
 
+        $mensagensExtras = [];
+        $partesInativadas = [];
+
+        if ($resumoCascata['produtos_inativados'] > 0) {
+            $partesInativadas[] = "{$resumoCascata['produtos_inativados']} produto(s)";
+        }
+        if ($resumoCascata['sabores_inativados'] > 0) {
+            $partesInativadas[] = "{$resumoCascata['sabores_inativados']} sabor(es)";
+        }
+        if ($resumoCascata['tamanhos_inativados'] > 0) {
+            $partesInativadas[] = "{$resumoCascata['tamanhos_inativados']} tamanho(s)";
+        }
+
+        if ($partesInativadas !== []) {
+            $mensagensExtras[] = 'inativados '.implode(', ', $partesInativadas).' vinculados';
+        }
+
+        if ($resumoCascata['sabores_ativados'] > 0) {
+            $mensagensExtras[] = "ativados {$resumoCascata['sabores_ativados']} sabor(es) vinculados";
+        }
+
+        $mensagem = $mensagensExtras !== []
+            ? 'Alterações salvas! Também foram '.implode(' e ', $mensagensExtras).'.'
+            : 'Alterações salvas com sucesso!';
+
         return response()->json([
-            'message' => 'Alterações salvas com sucesso!',
+            'message' => $mensagem,
+            'cascata' => $resumoCascata,
             'dados' => $this->carregarDadosCatalogo(),
         ]);
     }
@@ -176,24 +241,175 @@ class ConfiguracaoController extends Controller
     }
 
     /**
+     * Busca no banco todos os produtos vinculados aos tipos inativados e inativa:
+     * - todos os produtos desses tipos;
+     * - sabores e tamanhos desses tipos que não estejam vinculados a nenhum outro tipo de produto ativo.
+     *
+     * @param array<int, int> $tipoIds
+     * @return array{produtos: int, sabores: int, tamanhos: int}
+     */
+    private function inativarVinculosTiposProdutos(array $tipoIds): array
+    {
+        if ($tipoIds === []) {
+            return [
+                'produtos' => 0,
+                'sabores' => 0,
+                'tamanhos' => 0,
+            ];
+        }
+
+        $produtosRelacionados = Produto::query()
+            ->whereIn('tipo_produto_id', $tipoIds)
+            ->get(['id', 'sabor_id', 'tamanho_id']);
+
+        if ($produtosRelacionados->isEmpty()) {
+            return [
+                'produtos' => 0,
+                'sabores' => 0,
+                'tamanhos' => 0,
+            ];
+        }
+
+        $produtoIds = $produtosRelacionados->pluck('id')->unique()->values();
+        $saborIds = $produtosRelacionados->pluck('sabor_id')->filter()->unique()->values();
+        $tamanhoIds = $produtosRelacionados->pluck('tamanho_id')->filter()->unique()->values();
+
+        $produtosInativados = Produto::query()
+            ->whereIn('id', $produtoIds)
+            ->where('ativo', true)
+            ->update(['ativo' => false]);
+
+        $saboresEmTipoAtivo = $saborIds->isNotEmpty()
+            ? Produto::query()
+                ->whereIn('sabor_id', $saborIds)
+                ->whereHas('tipoProduto', fn ($query) => $query->where('ativo', true))
+                ->pluck('sabor_id')
+                ->unique()
+            : collect();
+
+        $saboresParaInativar = $saborIds->diff($saboresEmTipoAtivo)->values();
+
+        $saboresInativados = $saboresParaInativar->isNotEmpty()
+            ? Sabor::query()
+                ->whereIn('id', $saboresParaInativar)
+                ->where('ativo', true)
+                ->update(['ativo' => false])
+            : 0;
+
+        $tamanhosEmTipoAtivo = $tamanhoIds->isNotEmpty()
+            ? Produto::query()
+                ->whereIn('tamanho_id', $tamanhoIds)
+                ->whereHas('tipoProduto', fn ($query) => $query->where('ativo', true))
+                ->pluck('tamanho_id')
+                ->unique()
+            : collect();
+
+        $tamanhosParaInativar = $tamanhoIds->diff($tamanhosEmTipoAtivo)->values();
+
+        $tamanhosInativados = $tamanhosParaInativar->isNotEmpty()
+            ? Tamanho::query()
+                ->whereIn('id', $tamanhosParaInativar)
+                ->where('ativo', true)
+                ->update(['ativo' => false])
+            : 0;
+
+        return [
+            'produtos' => $produtosInativados,
+            'sabores' => $saboresInativados,
+            'tamanhos' => $tamanhosInativados,
+        ];
+    }
+
+    /**
+     * Ativa os sabores vinculados aos tipos de produto que foram ativados.
+     *
+     * @param array<int, int> $tipoIds
+     */
+    private function ativarSaboresPorTiposProdutos(array $tipoIds): int
+    {
+        if ($tipoIds === []) {
+            return 0;
+        }
+
+        $saborIds = Produto::query()
+            ->whereIn('tipo_produto_id', $tipoIds)
+            ->pluck('sabor_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($saborIds->isEmpty()) {
+            return 0;
+        }
+
+        return Sabor::query()
+            ->whereIn('id', $saborIds)
+            ->where('ativo', false)
+            ->update(['ativo' => true]);
+    }
+
+    /**
+     * Busca no banco todos os produtos que contêm os sabores inativados e os inativa.
+     *
+     * @param array<int, int> $saborIds
+     */
+    private function inativarProdutosPorSabores(array $saborIds): int
+    {
+        if ($saborIds === []) {
+            return 0;
+        }
+
+        return Produto::query()
+            ->whereIn('sabor_id', $saborIds)
+            ->where('ativo', true)
+            ->update(['ativo' => false]);
+    }
+
+    /**
+     * Busca no banco todos os produtos vinculados aos tamanhos inativados e os inativa.
+     *
+     * @param array<int, int> $tamanhoIds
+     */
+    private function inativarProdutosPorTamanhos(array $tamanhoIds): int
+    {
+        if ($tamanhoIds === []) {
+            return 0;
+        }
+
+        return Produto::query()
+            ->whereIn('tamanho_id', $tamanhoIds)
+            ->where('ativo', true)
+            ->update(['ativo' => false]);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function carregarDadosCatalogo(): array
     {
         return [
             'tipoProdutos' => TipoProduto::withCount('produtos')
-                ->orderBy('id')
+                ->orderByDesc('ativo')
+                ->orderBy('descricao')
                 ->get(),
-            'produtos' => Produto::with(['tipoProduto', 'sabor', 'tamanho'])
-                ->orderBy('tipo_produto_id')
-                ->orderBy('sabor_id')
-                ->orderBy('tamanho_id')
+            'produtos' => Produto::query()
+                ->select('produtos.*')
+                ->leftJoin('sabores', 'sabores.id', '=', 'produtos.sabor_id')
+                ->leftJoin('tamanhos', 'tamanhos.id', '=', 'produtos.tamanho_id')
+                ->leftJoin('tipo_produtos', 'tipo_produtos.id', '=', 'produtos.tipo_produto_id')
+                ->with(['tipoProduto', 'sabor', 'tamanho'])
+                ->orderByDesc('produtos.ativo')
+                ->orderBy('sabores.descricao')
+                ->orderBy('tamanhos.descricao')
+                ->orderBy('tipo_produtos.descricao')
                 ->get(),
             'sabores' => Sabor::withCount('produtos')
-                ->orderBy('id')
+                ->orderByDesc('ativo')
+                ->orderBy('descricao')
                 ->get(),
             'tamanhos' => Tamanho::withCount('produtos')
-                ->orderBy('id')
+                ->orderByDesc('ativo')
+                ->orderBy('descricao')
                 ->get(),
         ];
     }

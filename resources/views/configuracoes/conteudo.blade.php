@@ -102,6 +102,29 @@
                             </span>
                             <div class="config-item-info">
                                 <div class="config-item-name">@{{ tipo.descricao }}</div>
+                                <div
+                                    v-if="tipoSeraInativado(tipo)"
+                                    class="config-item-meta text-warning-emphasis"
+                                    style="color: #b45309 !important;"
+                                >
+                                    <i class="bi bi-exclamation-triangle me-1"></i>
+                                    Ao salvar, também serão inativados
+                                    @{{ resumoVinculosTipo(tipo.id).produtos }} produto(s),
+                                    @{{ resumoVinculosTipo(tipo.id).sabores }} sabor(es) e
+                                    @{{ resumoVinculosTipo(tipo.id).tamanhos }} tamanho(s) vinculados.
+                                    <span v-if="resumoVinculosTipo(tipo.id).saboresMantidos > 0">
+                                        (@{{ resumoVinculosTipo(tipo.id).saboresMantidos }} sabor(es) compartilhado(s) permanecerão ativos por outro tipo ativo)
+                                    </span>
+                                </div>
+                                <div
+                                    v-else-if="tipoSeraAtivado(tipo) && totalSaboresInativosPorTipo(tipo.id) > 0"
+                                    class="config-item-meta"
+                                    style="color: #2e8b57 !important;"
+                                >
+                                    <i class="bi bi-check-circle me-1"></i>
+                                    Ao salvar, também serão ativados
+                                    @{{ totalSaboresInativosPorTipo(tipo.id) }} sabor(es) vinculados.
+                                </div>
                             </div>
                         </div>
 
@@ -198,6 +221,15 @@
                             </span>
                             <div class="config-item-info">
                                 <div class="config-item-name">@{{ sabor.descricao }}</div>
+                                <div
+                                    v-if="saborSeraInativado(sabor) && totalProdutosPorSabor(sabor.id) > 0"
+                                    class="config-item-meta"
+                                    style="color: #b45309 !important;"
+                                >
+                                    <i class="bi bi-exclamation-triangle me-1"></i>
+                                    Ao salvar, também serão inativados
+                                    @{{ totalProdutosPorSabor(sabor.id) }} produto(s) vinculados a este sabor.
+                                </div>
                             </div>
                         </div>
 
@@ -242,6 +274,15 @@
                             </span>
                             <div class="config-item-info">
                                 <div class="config-item-name">@{{ tamanho.descricao }}</div>
+                                <div
+                                    v-if="tamanhoSeraInativado(tamanho) && totalProdutosPorTamanho(tamanho.id) > 0"
+                                    class="config-item-meta"
+                                    style="color: #b45309 !important;"
+                                >
+                                    <i class="bi bi-exclamation-triangle me-1"></i>
+                                    Ao salvar, também serão inativados
+                                    @{{ totalProdutosPorTamanho(tamanho.id) }} produto(s) vinculados a este tamanho.
+                                </div>
                             </div>
                         </div>
 

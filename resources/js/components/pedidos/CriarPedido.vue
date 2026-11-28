@@ -60,16 +60,58 @@ export default {
     },
 
     computed: {
+        saboresFiltrados() {
+            if (!this.item.tipo_produto_id) {
+                return [];
+            }
+
+            const tipoIdSelecionado = Number(this.item.tipo_produto_id);
+            const produtosDoTipo = this.produtos.filter(p => {
+                const tipoId = p.tipo_produto_id || p.tipo_produto?.id;
+                return Number(tipoId) === tipoIdSelecionado;
+            });
+
+            const saborIdsVinculados = new Set(
+                produtosDoTipo
+                    .map(p => Number(p.sabor_id || p.sabor?.id))
+                    .filter(Boolean)
+            );
+
+            if (this.sabores && this.sabores.length > 0) {
+                return this.sabores.filter(s => saborIdsVinculados.has(Number(s.id)));
+            }
+
+            const saboresMap = new Map();
+            produtosDoTipo.forEach(p => {
+                if (p.sabor && !saboresMap.has(p.sabor.id)) {
+                    saboresMap.set(p.sabor.id, p.sabor);
+                }
+            });
+
+            return Array.from(saboresMap.values());
+        },
+
         tamanhosFiltrados() {
             if (!this.item.tipo_produto_id) {
                 return [];
             }
 
             const tipoIdSelecionado = Number(this.item.tipo_produto_id);
+            const saborIdSelecionado = this.item.sabor_id ? Number(this.item.sabor_id) : null;
 
             const produtosDoTipo = this.produtos.filter(p => {
-                const tipoId = p.tipo_produto_id || p.tipo_produto?.id;
-                return Number(tipoId) === tipoIdSelecionado;
+                const tipoId = Number(p.tipo_produto_id || p.tipo_produto?.id);
+                const saborId = Number(p.sabor_id || p.sabor?.id);
+
+                if (tipoId !== tipoIdSelecionado) {
+                    return false;
+                }
+
+                if (saborIdSelecionado && saborId !== saborIdSelecionado) {
+                    return false;
+                }
+
+                return true;
             });
 
             const tamanhoIdsVinculados = new Set(
@@ -96,10 +138,33 @@ export default {
     watch: {
         'item.tipo_produto_id'(novoTipo, antigoTipo) {
             if (novoTipo !== antigoTipo) {
-                const aindaValido = this.tamanhosFiltrados.some(
+                const saborAindaValido = this.saboresFiltrados.some(
+                    s => Number(s.id) === Number(this.item.sabor_id)
+                );
+                if (!saborAindaValido) {
+                    this.item.sabor_id = '';
+                }
+
+                const tamanhoAindaValido = this.tamanhosFiltrados.some(
                     t => Number(t.id) === Number(this.item.tamanho_id)
                 );
-                if (!aindaValido) {
+                if (!tamanhoAindaValido) {
+                    this.item.tamanho_id = '';
+                }
+
+                this.$nextTick(() => {
+                    $('#item_sabor').val(this.item.sabor_id).trigger('change.select2');
+                    $('#item_tamanho').val(this.item.tamanho_id).trigger('change.select2');
+                });
+            }
+        },
+
+        'item.sabor_id'(novoSabor, antigoSabor) {
+            if (novoSabor !== antigoSabor) {
+                const tamanhoAindaValido = this.tamanhosFiltrados.some(
+                    t => Number(t.id) === Number(this.item.tamanho_id)
+                );
+                if (!tamanhoAindaValido) {
                     this.item.tamanho_id = '';
                 }
 

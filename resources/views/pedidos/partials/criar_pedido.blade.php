@@ -12,7 +12,7 @@
     <div class="card border-10 shadow-sm" style="border-radius: 8px;">
         <div class="card-body p-4">
             <form @submit.prevent novalidate>
-                <div class="row g-4">
+                <div class="row g-4">Sabor
                     <div class="col-md-6 text-center">
                         <h5 class="fw-bold mb-2" style="color: #495057;">Cliente</h5>
                         <input type="text" id="cliente_id" name="cliente_id" class="form-control border-2 bg-light mt-1"
@@ -49,8 +49,8 @@
                                 <label for="item_sabor" class="form-label small fw-bold text-muted">Sabor</label>
                                 <select id="item_sabor" name="item_sabor" class="form-select select-input border-2"
                                         v-model="item.sabor_id" style="height: 48px;" v-select>
-                                    <option value="">Selecione</option>
-                                    <option v-for="sabor in sabores" :key="sabor.id" :value="sabor.id">
+                                    <option value="">@{{ item.tipo_produto_id ? 'Selecione' : 'Selecione o produto' }}</option>
+                                    <option v-for="sabor in saboresFiltrados" :key="sabor.id" :value="sabor.id">
                                         @{{ sabor.descricao }}
                                     </option>
                                 </select>
