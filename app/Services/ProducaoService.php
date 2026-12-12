@@ -4,10 +4,53 @@ namespace App\Services;
 
 use App\Models\Pedido;
 use App\Models\Produto;
+use App\Models\Sabor;
+use App\Models\Tamanho;
 use Illuminate\Support\Collection;
 
 class ProducaoService
 {
+    /**
+     * Lista os sabores ativos com seus respectivos tamanhos ativos vinculados a produtos ativos.
+     *
+     * @return Collection<int, array{id: int, descricao: string, tamanhos: Collection<int, array{id: int, descricao: string}>}>
+     */
+    public function listarSaboresComTamanhosAtivos(): Collection
+    {
+        return Sabor::query()
+            ->where('ativo', true)
+            ->with([
+                'produtos' => function ($query) {
+                    $query->where('ativo', true)
+                        ->whereHas('tipoProduto', fn ($q) => $q->where('ativo', true))
+                        ->whereHas('tamanho', fn ($q) => $q->where('ativo', true))
+                        ->with('tamanho');
+                },
+            ])
+            ->orderBy('descricao')
+            ->get()
+            ->map(function (Sabor $sabor): array {
+                /** @var Collection<int, array{id: int, descricao: string}> $tamanhos */
+                $tamanhos = $sabor->produtos
+                    ->pluck('tamanho')
+                    ->filter(fn ($tamanho): bool => $tamanho instanceof Tamanho)
+                    ->unique('id')
+                    ->sortBy('id')
+                    ->map(fn (Tamanho $tamanho): array => [
+                        'id' => $tamanho->id,
+                        'descricao' => $tamanho->descricao,
+                    ])
+                    ->values();
+
+                return [
+                    'id' => $sabor->id,
+                    'descricao' => $sabor->descricao,
+                    'tamanhos' => $tamanhos,
+                ];
+            })
+            ->values();
+    }
+
     /**
      * @param $sabor_id
      * @param $tamanho_id

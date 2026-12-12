@@ -1,7 +1,15 @@
 <div v-if="modal" v-cloak class="modal-overlay">
     <div class="modal-content-custom" style="width: 95%; max-width: 1100px; height: 92vh; max-height: 940px; display: flex; flex-direction: column;">
         <div class="modal-header-custom">
-            <h3 class="m-0">Detalhes de Produção</h3>
+            <h3 class="m-0 d-flex align-items-center flex-wrap gap-2">
+                <span>Detalhes de Produção</span>
+                <span v-if="saborModal" class="badge bg-secondary" style="font-size: 1.0625rem;">
+                    @{{ saborModal }}
+                </span>
+                <span v-if="tamanhoModal" class="badge bg-primary" style="font-size: 1.0625rem;">
+                    @{{ tamanhoModal }}
+                </span>
+            </h3>
             <span @click.prevent="fecharModal" style="cursor:pointer; font-size: 1.5625rem;" title="Fechar">
                 <i class="bi bi-x-lg"></i>
             </span>
@@ -106,15 +114,15 @@
         <div class="modal-footer-custom d-flex justify-content-between align-items-center flex-wrap gap-2 px-3 py-2" style="flex-shrink: 0; background-color: #212529; color: #ffffff; border-top: 1px solid #373b3e;">
             <div class="d-flex align-items-center flex-wrap gap-3 fw-bold">
                 <div>
-                    <span class="text-muted fw-normal">Total de itens: </span>
+                    <span class="text-white fw-normal">Total de itens: </span>
                     <span class="badge bg-secondary fs-6">@{{ totalItens }}</span>
                 </div>
                 <div>
-                    <span class="text-muted fw-normal">Total de itens feitos: </span>
+                    <span class="text-white fw-normal">Total de itens feitos: </span>
                     <span class="badge bg-success fs-6">@{{ totalItensFeitos }}</span>
                 </div>
                 <div>
-                    <span class="text-muted fw-normal">Total de itens à fazer: </span>
+                    <span class="text-white fw-normal">Total de itens à fazer: </span>
                     <span class="badge bg-warning text-dark fs-6">@{{ totalItensAFazer }}</span>
                 </div>
             </div>

@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Pedido;
 use App\Models\Produto;
-use App\Models\Sabor;
-use App\Models\Tamanho;
 use App\Services\ProducaoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -34,16 +32,9 @@ class ProducaoController extends Controller
             return response()->json($pedidosFiltrados);
         }
 
-        $sabores = Sabor::where('ativo', true)->orderBy('id')->get();
-        $tamanhos = Tamanho::where('ativo', true)->orderBy('id')->get();
-        $pedidos = Pedido::with([
-            'produtos',
-            'produtos.tipoProduto',
-            'produtos.sabor',
-            'produtos.tamanho',
-        ])->get();
+        $sabores = $this->producaoService->listarSaboresComTamanhosAtivos();
 
-        return view('producao.index', compact('sabores', 'tamanhos', 'pedidos'));
+        return view('producao.index', compact('sabores'));
     }
 
     /**

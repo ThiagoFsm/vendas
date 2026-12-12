@@ -5,8 +5,7 @@
 @section('content')
     <producao inline-template
         :sabores="{{ json_encode($sabores ?? []) }}"
-        :tamanhos="{{ json_encode($tamanhos ?? []) }}"
-        :pedidos="{{ json_encode($pedidos ?? []) }}">
+        rota_producao="{{ route('vendas.producao.index') }}">
         @include('producao.listagem')
     </producao>
 @endsection

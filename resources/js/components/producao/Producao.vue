@@ -3,20 +3,32 @@
 
     export default {
         name: "producao",
-        props: ["sabores", "tamanhos", "pedidos"],
+        props: {
+            sabores: {
+                type: Array,
+                default: () => [],
+            },
+            rota_producao: {
+                type: String,
+                default: '/vendas/producao',
+            },
+        },
         data() {
             return {
+                saborSelecionadoId: this.sabores && this.sabores.length > 0 ? this.sabores[0].id : null,
+                carregandoTamanhoId: null,
                 modal: false,
                 dadosModal: [],
+                saborModal: '',
+                tamanhoModal: '',
                 termoPesquisa: '',
                 filtroProducao: '',
-            }
+            };
         },
 
         methods: {
-            GerarCorSabor(id) {
-                const cores = ['#cd5c5c', '#1e90ff', '#bc8f8f', '#db7093', '#8fbc8f', '#9370db'];
-                return cores[id % cores.length];
+            selecionarSabor(saborId) {
+                this.saborSelecionadoId = saborId;
             },
 
             limparFiltros() {
@@ -24,21 +36,34 @@
                 this.filtroProducao = '';
             },
 
-            async filtrarItens(sabor_id, sabor_descricao, tamanho_id) {
+            async filtrarItens(sabor_id, sabor_descricao, tamanho_id, tamanho_descricao = '') {
+                if (this.carregandoTamanhoId !== null) {
+                    return;
+                }
+
+                this.carregandoTamanhoId = tamanho_id;
                 try {
                     this.limparFiltros();
-                    const response = await axios.get(`/vendas/producao/`, {
+                    const endpoint = this.rota_producao || '/vendas/producao';
+                    const response = await axios.get(endpoint, {
                         params: {
                             sabor_id: sabor_id,
-                            tamanho_id: tamanho_id
-                        }
+                            tamanho_id: tamanho_id,
+                        },
                     });
                     if (response.status === 200 || response.status === 201) {
-                        this.dadosModal = response?.data;
+                        this.dadosModal = response?.data || [];
+                        this.saborModal = sabor_descricao;
+                        this.tamanhoModal = tamanho_descricao;
                         this.modal = true;
                     }
                 } catch (error) {
-                    window.Toast.fire({ icon: 'error', title: `Erro ao buscar produtos do sabor ${sabor_descricao}.` });
+                    window.Toast.fire({
+                        icon: 'error',
+                        title: `Erro ao buscar produtos do sabor ${sabor_descricao}.`,
+                    });
+                } finally {
+                    this.carregandoTamanhoId = null;
                 }
             },
 
@@ -57,11 +82,27 @@
 
             fecharModal() {
                 this.modal = false;
+                this.saborModal = '';
+                this.tamanhoModal = '';
                 this.limparFiltros();
             },
         },
 
         computed: {
+            saborAtual() {
+                if (!this.sabores || this.sabores.length === 0) {
+                    return null;
+                }
+
+                return this.sabores.find(sabor => sabor.id === this.saborSelecionadoId) || this.sabores[0];
+            },
+
+            tamanhosSaborAtual() {
+                return this.saborAtual && Array.isArray(this.saborAtual.tamanhos)
+                    ? this.saborAtual.tamanhos
+                    : [];
+            },
+
             hasFiltrosAtivos() {
                 return Boolean(this.termoPesquisa || this.filtroProducao);
             },
@@ -113,7 +154,7 @@
 
             totalItensAFazer() {
                 return this.totalItens - this.totalItensFeitos;
-            }
-        }
-    }
+            },
+        },
+    };
 </script>
