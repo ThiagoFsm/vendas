@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bairro;
 use App\Models\Produto;
 use App\Models\Sabor;
 use App\Models\Tamanho;
 use App\Models\TipoProduto;
+use Database\Seeders\BairrosSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ConfiguracaoController extends Controller
@@ -162,13 +165,13 @@ class ConfiguracaoController extends Controller
     }
 
     /**
-     * Cria um novo item no catálogo (Tipo de Produto, Produto, Sabor ou Tamanho).
+     * Cria um novo item no catálogo (Tipo de Produto, Produto, Sabor, Tamanho ou Bairro).
      */
     public function storeItem(Request $request): JsonResponse
     {
         $tipo = (string) $request->input('tipo_item');
 
-        if (!in_array($tipo, ['tipo_produto', 'produto', 'sabor', 'tamanho'], true)) {
+        if (!in_array($tipo, ['tipo_produto', 'produto', 'sabor', 'tamanho', 'bairro'], true)) {
             return response()->json([
                 'message' => 'Tipo de item inválido.',
             ], 422);
@@ -238,12 +241,14 @@ class ConfiguracaoController extends Controller
             'tipo_produto' => TipoProduto::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
             'sabor' => Sabor::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
             'tamanho' => Tamanho::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
+            'bairro' => Bairro::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
         };
 
         $rotulo = match ($tipo) {
             'tipo_produto' => 'Tipo de produto',
             'sabor' => 'Sabor',
             'tamanho' => 'Tamanho',
+            'bairro' => 'Bairro',
         };
 
         if ($duplicado) {
@@ -256,7 +261,12 @@ class ConfiguracaoController extends Controller
             'tipo_produto' => TipoProduto::create($validado),
             'sabor' => Sabor::create($validado),
             'tamanho' => Tamanho::create($validado),
+            'bairro' => Bairro::create(['descricao' => $validado['descricao']]),
         };
+
+        if ($tipo === 'bairro') {
+            $this->sincronizarBairroNoSeeder($validado['descricao']);
+        }
 
         return response()->json([
             'message' => "{$rotulo} cadastrado com sucesso!",
@@ -436,6 +446,9 @@ class ConfiguracaoController extends Controller
                 ->orderByDesc('ativo')
                 ->orderBy('descricao')
                 ->get(),
+            'bairros' => Bairro::withCount('entregas')
+                ->orderBy('descricao')
+                ->get(),
         ];
     }
 
@@ -460,5 +473,70 @@ class ConfiguracaoController extends Controller
         }
 
         return is_numeric($limpo) ? (float) $limpo : null;
+    }
+
+    /**
+     * Adiciona o novo bairro ao arquivo JSON lido pelo BairrosSeeder (sem duplicar e ordenado).
+     */
+    private function sincronizarBairroNoSeeder(string $descricao): void
+    {
+        try {
+            $caminho = database_path(BairrosSeeder::ARQUIVO_DADOS);
+            $diretorio = dirname($caminho);
+
+            if (!is_dir($diretorio) && !mkdir($diretorio, 0775, true) && !is_dir($diretorio)) {
+                return;
+            }
+
+            if (file_exists($caminho) && !is_writable($caminho)) {
+                return;
+            }
+
+            if (!file_exists($caminho) && !is_writable($diretorio)) {
+                return;
+            }
+
+            $bairros = [];
+            if (file_exists($caminho)) {
+                $conteudo = file_get_contents($caminho);
+                if ($conteudo !== false) {
+                    $decodificado = json_decode($conteudo, true);
+                    if (is_array($decodificado)) {
+                        $bairros = array_values(array_filter(
+                            array_map(static fn ($item): string => is_string($item) ? trim($item) : '', $decodificado),
+                            static fn (string $item): bool => $item !== ''
+                        ));
+                    }
+                }
+            }
+
+            $descricaoLimpa = trim($descricao);
+            $descricaoNormalizada = mb_strtolower($descricaoLimpa);
+
+            $jaExiste = false;
+            foreach ($bairros as $bairro) {
+                if (mb_strtolower($bairro) === $descricaoNormalizada) {
+                    $jaExiste = true;
+                    break;
+                }
+            }
+
+            if ($jaExiste) {
+                return;
+            }
+
+            $bairros[] = $descricaoLimpa;
+            usort($bairros, static fn (string $a, string $b): int => strnatcasecmp($a, $b));
+
+            $json = json_encode($bairros, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            if ($json !== false) {
+                file_put_contents($caminho, $json . PHP_EOL, LOCK_EX);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Não foi possível sincronizar o bairro no seeder.', [
+                'bairro' => $descricao,
+                'erro' => $e->getMessage(),
+            ]);
+        }
     }
 }

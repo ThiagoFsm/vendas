@@ -119,7 +119,7 @@ class PedidoService
             ->sortBy('id')
             ->values();
         $dependencias['vendedores'] = Vendedor::all();
-        $dependencias['bairros'] = Bairro::all();
+        $dependencias['bairros'] = Bairro::orderBy('descricao')->get();
         $dependencias['prontaEntregaDisponivel'] = $this->prontaEntregaService->mapaDisponivelPorProduto();
 
         return $dependencias;

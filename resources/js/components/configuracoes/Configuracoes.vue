@@ -31,6 +31,11 @@ export default {
                     id: 'valores',
                     titulo: 'Valores',
                     descricao: 'Atualize os valores de venda dos produtos cadastrados.'
+                },
+                {
+                    id: 'bairros',
+                    titulo: 'Bairros',
+                    descricao: 'Cadastre e visualize os bairros disponíveis para entregas por Uber.'
                 }
             ],
 
@@ -46,6 +51,7 @@ export default {
             produtos: [],
             sabores: [],
             tamanhos: [],
+            bairros: [],
 
             snapshotOriginal: {
                 tipoProdutos: {},
@@ -79,6 +85,7 @@ export default {
             if (this.novoItem.tipo_item === 'tipo_produto') return 'Ex.: Bolos Caseiros';
             if (this.novoItem.tipo_item === 'sabor') return 'Ex.: Torta de Morango';
             if (this.novoItem.tipo_item === 'tamanho') return 'Ex.: Travessa M';
+            if (this.novoItem.tipo_item === 'bairro') return 'Ex.: Jardim dos Estados';
             return '';
         },
 
@@ -110,6 +117,15 @@ export default {
 
             const termo = this.normalizarTexto(this.termoBusca);
             return this.sabores.filter(sabor => this.normalizarTexto(sabor.descricao).includes(termo));
+        },
+
+        bairrosFiltrados() {
+            if (!this.termoBusca || !this.termoBusca.trim()) {
+                return this.bairros;
+            }
+
+            const termo = this.normalizarTexto(this.termoBusca);
+            return this.bairros.filter(bairro => this.normalizarTexto(bairro.descricao).includes(termo));
         },
 
         alteracoesPendentes() {
@@ -296,6 +312,8 @@ export default {
                 valor_editavel: this.formatarValor(item.valor_produto)
             }));
 
+            this.bairros = (dados.bairros || []).map(item => ({ ...item }));
+
             const snap = {
                 tipoProdutos: {},
                 produtos: {},
@@ -379,7 +397,8 @@ export default {
                 produtos: 'produto',
                 sabores: 'sabor',
                 tamanhos: 'tamanho',
-                valores: 'produto'
+                valores: 'produto',
+                bairros: 'bairro'
             };
 
             this.novoItem = {

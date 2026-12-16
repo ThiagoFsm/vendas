@@ -2,7 +2,7 @@
     <div class="config-header">
         <div>
             <h2 class="config-title">CONFIGURAÇÕES DO CATÁLOGO</h2>
-            <p class="config-subtitle">Gerencie as categorias, produtos, sabores e tamanhos</p>
+            <p class="config-subtitle">Gerencie as categorias, produtos, sabores, tamanhos e bairros</p>
         </div>
 
         <button type="button" class="btn-novo-item" @click.prevent="abrirModalNovoItem">
@@ -42,14 +42,14 @@
 
             <template v-else>
                 <!-- Barra de Busca/Filtro para Abas com Listas Maiores -->
-                <div v-if="abaAtiva === 'produtos' || abaAtiva === 'valores' || abaAtiva === 'sabores'" class="config-filter-bar">
+                <div v-if="abaAtiva === 'produtos' || abaAtiva === 'valores' || abaAtiva === 'sabores' || abaAtiva === 'bairros'" class="config-filter-bar">
                     <div class="position-relative" style="width: 320px; max-width: 100%;">
                         <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
                         <input
                             type="text"
                             class="form-control ps-5 pe-5"
                             v-model="termoBusca"
-                            :placeholder="abaAtiva === 'sabores' ? 'Buscar sabor...' : 'Buscar por tipo, sabor ou tamanho...'"
+                            :placeholder="abaAtiva === 'sabores' ? 'Buscar sabor...' : (abaAtiva === 'bairros' ? 'Buscar bairro...' : 'Buscar por tipo, sabor ou tamanho...')"
                             style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 44px;"
                         >
                         <button
@@ -350,6 +350,44 @@
                                     placeholder="0,00"
                                 >
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA 6: Bairros -->
+                <div v-if="abaAtiva === 'bairros'" class="config-items-list">
+                    <div v-if="bairrosFiltrados.length === 0" class="text-center py-5 text-muted">
+                        Nenhum bairro encontrado.
+                    </div>
+
+                    <div
+                        v-for="bairro in bairrosFiltrados"
+                        :key="bairro.id"
+                        class="config-item-card"
+                    >
+                        <div class="config-item-left">
+                            <span class="config-item-grip" aria-hidden="true">
+                                <svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor">
+                                    <circle cx="3.5" cy="4" r="1.8" />
+                                    <circle cx="10.5" cy="4" r="1.8" />
+                                    <circle cx="3.5" cy="11" r="1.8" />
+                                    <circle cx="10.5" cy="11" r="1.8" />
+                                    <circle cx="3.5" cy="18" r="1.8" />
+                                    <circle cx="10.5" cy="18" r="1.8" />
+                                </svg>
+                            </span>
+                            <div class="config-item-info">
+                                <div class="config-item-name">@{{ bairro.descricao }}</div>
+                                <div class="config-item-meta">
+                                    @{{ bairro.entregas_count || 0 }} entrega(s) vinculada(s)
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="config-item-right">
+                            <span class="badge bg-light text-secondary border px-2 py-1">
+                                Disponível no Uber
+                            </span>
                         </div>
                     </div>
                 </div>

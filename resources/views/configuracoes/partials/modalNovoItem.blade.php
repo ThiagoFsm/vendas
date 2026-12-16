@@ -24,6 +24,7 @@
                         <option value="produto">Produto</option>
                         <option value="sabor">Sabor</option>
                         <option value="tamanho">Tamanho</option>
+                        <option value="bairro">Bairro</option>
                     </select>
                 </div>
 
@@ -120,7 +121,7 @@
                 </template>
 
                 <!-- Switch Ativo -->
-                <div class="mt-3">
+                <div v-if="novoItem.tipo_item !== 'bairro'" class="mt-3">
                     <label class="config-switch-wrapper">
                         <input
                             type="checkbox"

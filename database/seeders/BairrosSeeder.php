@@ -2,34 +2,43 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Bairro;
+use Illuminate\Database\Seeder;
 
 class BairrosSeeder extends Seeder
 {
+    public const ARQUIVO_DADOS = 'seeders/data/bairros.json';
+
     public function run(): void
     {
-        $bairros = [
-            'Aero Rancho', 'Amambaí', 'Bandeirantes', 'Batistão', 'Bela Vista',
-            'Cabreúva', 'Caiobá', 'Carandá Bosque', 'Carlota', 'Carvalho',
-            'Centenário', 'Centro', 'Chácara Cachoeira', 'Coophavila II',
-            'Coronel Antonino', 'Cruzeiro', 'Estrela de Dalva', 'Estrela do Sul',
-            'Glória', 'Guanandi', 'Itanhangá', 'Jardim dos Estados', 'Jardim Paulista',
-            'Jockey Club', 'Lageado', 'Leblon', 'Los Angeles', 'Mata do Jacinto',
-            'Monte Castelo', 'Monte Líbano', 'Moreninha', 'Nasser', 'Noroeste',
-            'Nova Bahia', 'Nova Campo Grande', 'Panamá', 'Parati', 'Piratininga',
-            'Planalto', 'Popular', 'Rita Vieira', 'Santa Fé', 'Santo Amaro',
-            'Santo Antônio', 'São Bento', 'São Conrado', 'São Francisco',
-            'Seminário', 'Taquarussu', 'Taveirópolis', 'Tijuca', 'Tiradentes',
-            'União', 'Universitário', 'Veraneio', 'Vila Jacy', 'Vila Sobrinho',
-            'Vilas Boas', 'Zé Pereira', 'Lar do Trabalhador'
-        ];
+        $caminho = database_path(self::ARQUIVO_DADOS);
+        if (!file_exists($caminho)) {
+            return;
+        }
+
+        $conteudo = file_get_contents($caminho);
+        if ($conteudo === false) {
+            return;
+        }
+
+        $bairros = json_decode($conteudo, true);
+        if (!is_array($bairros)) {
+            return;
+        }
 
         foreach ($bairros as $nome) {
-            // Verifica se já existe um bairro com essa descrição antes de inserir
-            Bairro::firstOrCreate(
-                ['descricao' => $nome]
-            );
+            if (!is_string($nome)) {
+                continue;
+            }
+
+            $descricao = trim($nome);
+            if ($descricao === '') {
+                continue;
+            }
+
+            Bairro::firstOrCreate([
+                'descricao' => $descricao,
+            ]);
         }
     }
 }
