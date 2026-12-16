@@ -1,8 +1,8 @@
-<div class="container-fluid py-4" style="font-size: 18px">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h3 class="fw-bold mb-0">Cadastre o cliente</h3>
-            <p class="text-muted small">Preencha os dados do cliente</p>
+            <h2 class="page-title">Novo Cliente</h2>
+            <p class="page-subtitle">Preencha os dados do cliente para iniciar o pedido</p>
         </div>
         <a href="/vendas/pedidos" class="btn btn-outline-secondary px-4 text-black" style="border-radius: 8px;">
             <i class="bi bi-arrow-left"></i> Voltar

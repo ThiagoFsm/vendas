@@ -1,0 +1,441 @@
+// =============================================================================
+// Padronização Global do Sistema de Vendas
+// Cores, Tipografia, Cabeçalhos, Filtros, Botões, Badges e Modais
+// =============================================================================
+
+:root {
+    --vendas-bg: #f8fafc;
+    --vendas-surface: #ffffff;
+    --vendas-surface-subtle: #f8f9fa;
+    --vendas-dark: #212529;
+    --vendas-border: #d1d5db;
+    --vendas-border-light: #e5e7eb;
+
+    --vendas-text-title: #111827;
+    --vendas-text-body: #1f2937;
+    --vendas-text-secondary: #4b5563;
+    --vendas-text-muted: #6b7280;
+
+    --vendas-primary: #2563eb;
+    --vendas-primary-soft: #dbeafe;
+    --vendas-primary-text: #1d4ed8;
+
+    --vendas-success: #16a34a;
+    --vendas-success-soft: #dcfce7;
+    --vendas-success-text: #166534;
+
+    --vendas-warning: #d97706;
+    --vendas-warning-soft: #fef3c7;
+    --vendas-warning-text: #92400e;
+
+    --vendas-danger: #dc2626;
+    --vendas-danger-soft: #fee2e2;
+    --vendas-danger-text: #b91c1c;
+
+    --vendas-info: #0284c7;
+    --vendas-info-soft: #e0f2fe;
+    --vendas-info-text: #075985;
+
+    --vendas-neutral-soft: #f3f4f6;
+    --vendas-neutral-text: #374151;
+
+    --vendas-radius-sm: 8px;
+    --vendas-radius-md: 12px;
+    --vendas-radius-pill: 999px;
+}
+
+body {
+    background-color: var(--vendas-bg);
+    color: var(--vendas-text-body);
+    font-family: $font-family-sans-serif;
+}
+
+// =============================================================================
+// Cabeçalho Padrão das Páginas
+// =============================================================================
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+
+    .page-title {
+        font-size: 1.85rem;
+        font-weight: 800;
+        letter-spacing: 0.25px;
+        color: var(--vendas-text-title);
+        margin: 0;
+        line-height: 1.25;
+    }
+
+    .page-subtitle {
+        color: var(--vendas-text-secondary);
+        font-size: 1.15rem;
+        font-weight: 400;
+        margin: 0.25rem 0 0;
+    }
+}
+
+// =============================================================================
+// Inputs e Filtros Padronizados
+// =============================================================================
+.vendas-input,
+.vendas-select {
+    border-radius: var(--vendas-radius-sm) !important;
+    border: 1.5px solid var(--vendas-border) !important;
+    min-height: 48px;
+    color: var(--vendas-text-body);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:focus {
+        border-color: var(--vendas-primary) !important;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+    }
+}
+
+.vendas-filter-bar {
+    padding: 1rem 1.25rem;
+    border-bottom: 1.5px solid var(--vendas-border-light);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+}
+
+.vendas-filter-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.vendas-btn-limpar {
+    border-radius: var(--vendas-radius-sm);
+    border: 1.5px solid var(--vendas-border);
+    min-height: 48px;
+    padding: 0 1rem;
+    font-weight: 600;
+    color: var(--vendas-text-secondary);
+    background-color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+
+    &:hover {
+        background-color: var(--vendas-neutral-soft);
+        color: var(--vendas-text-title);
+        border-color: #9ca3af;
+    }
+}
+
+// =============================================================================
+// Botões Padronizados
+// =============================================================================
+.btn-confirmar {
+    background-color: #b5ffb5;
+    color: var(--vendas-text-title);
+    border: 1.5px solid #1f2937;
+    padding: 0.55rem 1.25rem;
+    border-radius: var(--vendas-radius-sm);
+    font-weight: 600;
+    font-size: 1.12rem;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    text-decoration: none;
+    transition: background-color 0.2s ease, transform 0.15s ease;
+
+    &:hover:not(:disabled) {
+        background-color: #96f796;
+        color: var(--vendas-text-title);
+    }
+
+    &:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+}
+
+.btn-fechar {
+    background-color: #374151;
+    color: #ffffff;
+    border: 1.5px solid #374151;
+    padding: 0.55rem 1.25rem;
+    border-radius: var(--vendas-radius-sm);
+    font-weight: 600;
+    font-size: 1.08rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+
+    &:hover:not(:disabled) {
+        background-color: #1f2937;
+        border-color: #1f2937;
+        color: #ffffff;
+    }
+
+    &:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+}
+
+// Botões de Ação das Listagens
+.btn-action {
+    border-radius: var(--vendas-radius-sm);
+    padding: 0.42rem 0.85rem;
+    font-size: 1.08rem;
+    font-weight: 600;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+
+    &.btn-action-details {
+        background-color: #ffffff;
+        color: var(--vendas-text-body);
+        border: 1.5px solid #374151;
+
+        &:hover {
+            background-color: #e5e7eb;
+            color: var(--vendas-text-title);
+        }
+    }
+
+    &.btn-action-edit {
+        background-color: #ffffff;
+        color: var(--vendas-primary);
+        border: 1.5px solid var(--vendas-primary);
+
+        &:hover {
+            background-color: var(--vendas-primary-soft);
+            color: var(--vendas-primary-text);
+        }
+    }
+
+    &.btn-action-delete {
+        background-color: #ffffff;
+        color: var(--vendas-danger);
+        border: 1.5px solid #fca5a5;
+
+        &:hover {
+            background-color: var(--vendas-danger-soft);
+            border-color: var(--vendas-danger);
+            color: var(--vendas-danger-text);
+        }
+    }
+}
+
+// =============================================================================
+// Badges Padronizadas (Alto Contraste e Visual Consistente)
+// =============================================================================
+.badge-vendas {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--vendas-radius-pill);
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.2;
+    border: 1.5px solid transparent;
+    white-space: nowrap;
+
+    &.is-clickable {
+        cursor: pointer;
+        transition: filter 0.15s ease, transform 0.15s ease;
+
+        &:hover {
+            filter: brightness(0.95);
+        }
+    }
+
+    &.badge-vendas-sm {
+        font-size: 0.85rem;
+        padding: 0.22rem 0.6rem;
+    }
+
+    &.badge-vendas-success {
+        background-color: var(--vendas-success-soft);
+        color: var(--vendas-success-text);
+        border-color: #86efac;
+    }
+
+    &.badge-vendas-warning {
+        background-color: var(--vendas-warning-soft);
+        color: var(--vendas-warning-text);
+        border-color: #fcd34d;
+    }
+
+    &.badge-vendas-danger {
+        background-color: var(--vendas-danger-soft);
+        color: var(--vendas-danger-text);
+        border-color: #fca5a5;
+    }
+
+    &.badge-vendas-primary {
+        background-color: var(--vendas-primary-soft);
+        color: var(--vendas-primary-text);
+        border-color: #93c5fd;
+    }
+
+    &.badge-vendas-info {
+        background-color: var(--vendas-info-soft);
+        color: var(--vendas-info-text);
+        border-color: #7dd3fc;
+    }
+
+    &.badge-vendas-neutral {
+        background-color: var(--vendas-neutral-soft);
+        color: var(--vendas-neutral-text);
+        border-color: var(--vendas-border);
+    }
+
+    &.badge-vendas-dark {
+        background-color: #212529;
+        color: #ffffff;
+        border-color: #212529;
+    }
+}
+
+// =============================================================================
+// Modais Padronizadas
+// =============================================================================
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 1rem;
+}
+
+.modal-content-custom {
+    background: var(--vendas-surface);
+    width: 95%;
+    max-width: 720px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--vendas-radius-md);
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+    animation: modalIn 0.25s ease-out;
+}
+
+.modal-header-custom {
+    background: var(--vendas-dark);
+    color: #ffffff;
+    padding: 1rem 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+
+    h3,
+    h4 {
+        margin: 0;
+        font-size: 1.38rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        color: #ffffff;
+    }
+
+    .modal-close-btn {
+        cursor: pointer;
+        font-size: 1.4rem;
+        line-height: 1;
+        color: #d1d5db;
+        transition: color 0.15s ease;
+
+        &:hover {
+            color: #ffffff;
+        }
+    }
+}
+
+.modal-body-custom {
+    padding: 1.5rem;
+    color: var(--vendas-text-body);
+
+    .form-label {
+        font-weight: 700;
+        font-size: 0.95rem;
+        text-transform: uppercase;
+        letter-spacing: 0.35px;
+        color: var(--vendas-text-secondary);
+        margin-bottom: 0.4rem;
+    }
+
+    .form-control,
+    .form-select {
+        border-radius: var(--vendas-radius-sm);
+        border: 1.5px solid var(--vendas-border);
+        min-height: 48px;
+        padding: 0.55rem 0.85rem;
+        color: var(--vendas-text-body);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+        &:focus {
+            border-color: var(--vendas-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+    }
+
+    .input-group-text {
+        border: 1.5px solid var(--vendas-border);
+        background-color: var(--vendas-surface-subtle);
+        color: var(--vendas-text-secondary);
+        font-weight: 600;
+    }
+}
+
+.modal-footer-custom {
+    background-color: var(--vendas-surface-subtle);
+    border-top: 1px solid var(--vendas-border-light);
+    padding: 0.95rem 1.5rem;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+.btn-marcar-feito {
+    color: var(--vendas-success);
+    border-radius: var(--vendas-radius-sm);
+}
+
+@keyframes modalIn {
+    from {
+        transform: translateY(-14px);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}

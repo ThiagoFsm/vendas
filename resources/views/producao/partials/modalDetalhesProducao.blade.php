@@ -94,8 +94,8 @@
                     <td class="p-2">@{{ item.produto.tamanho ? item.produto.tamanho.descricao : '-' }}</td>
                     <td class="p-2">
                         <span>@{{ item.cliente_nome }}</span>
-                        <span v-if="item.produto.pivot && item.produto.pivot.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.8rem;">
-                            <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                        <span v-if="item.produto.pivot && item.produto.pivot.pronta_entrega" class="badge-vendas badge-vendas-primary badge-vendas-sm ms-2">
+                            <i class="bi bi-lightning-charge-fill"></i> Pronta entrega
                         </span>
                     </td>
                     <td>

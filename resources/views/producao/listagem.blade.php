@@ -1,8 +1,8 @@
-<div class="container-fluid py-0">
-    <div class="producao-header">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h2 class="producao-title">PRODUÇÃO</h2>
-            <p class="producao-subtitle">Gerencie a produção dos produtos por sabor e tamanho</p>
+            <h2 class="page-title">Produção</h2>
+            <p class="page-subtitle">Gerencie a produção dos produtos por sabor e tamanho</p>
         </div>
     </div>
 

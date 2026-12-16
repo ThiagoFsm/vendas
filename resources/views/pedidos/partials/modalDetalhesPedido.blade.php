@@ -11,7 +11,7 @@
                     - @{{ dadosModal.nome_cliente }}
                 </span>
             </h4>
-            <span @click.prevent="fecharModal" style="cursor: pointer; font-size: 1.5625rem;" title="Fechar">
+            <span class="modal-close-btn" @click.prevent="fecharModal" title="Fechar">
                 <i class="bi bi-x-lg"></i>
             </span>
         </div>
@@ -22,10 +22,10 @@
                 <div class="card-header bg-white border-bottom fw-bold text-dark py-2 px-3 d-flex justify-content-between align-items-center">
                     <span><i class="bi bi-receipt text-primary me-1"></i> Informações do Pedido</span>
                     <div class="d-flex gap-2">
-                        <span class="badge" :class="dadosModal.pago ? 'bg-success text-white' : 'bg-warning text-white'" style="border-radius: 30px;">
+                        <span class="badge-vendas badge-vendas-sm" :class="dadosModal.pago ? 'badge-vendas-success' : 'badge-vendas-warning'">
                             @{{ dadosModal.pago ? 'Pago' : 'Pendente' }}
                         </span>
-                        <span class="badge" :class="dadosModal.produzido ? 'bg-success text-white' : 'bg-secondary text-white'" style="border-radius: 30px;">
+                        <span class="badge-vendas badge-vendas-sm" :class="dadosModal.produzido ? 'badge-vendas-success' : 'badge-vendas-neutral'">
                             @{{ dadosModal.produzido ? 'Produzido' : 'À fazer' }}
                         </span>
                     </div>
@@ -218,8 +218,8 @@
                                 <td class="fw-bold">@{{ produto.pivot.quantidade }}</td>
                                 <td class="text-start">
                                     <span>@{{ produto.tipo_produto ? produto.tipo_produto.descricao : '-' }}</span>
-                                    <span v-if="produto.pivot && produto.pivot.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.85rem;">
-                                        <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                                    <span v-if="produto.pivot && produto.pivot.pronta_entrega" class="badge-vendas badge-vendas-primary badge-vendas-sm ms-2">
+                                        <i class="bi bi-lightning-charge-fill"></i> Pronta entrega
                                     </span>
                                 </td>
                                 <td>@{{ produto.sabor ? produto.sabor.descricao : '-' }}</td>

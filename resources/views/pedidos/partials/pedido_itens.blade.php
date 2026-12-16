@@ -37,11 +37,11 @@
                     </td>
                     <td class="text-start">
                         <span class="fw-bold text-dark">@{{ item.produto }}</span>
-                        <span v-if="item.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.9rem;">
-                            <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                        <span v-if="item.pronta_entrega" class="badge-vendas badge-vendas-primary badge-vendas-sm ms-2">
+                            <i class="bi bi-lightning-charge-fill"></i> Pronta entrega
                         </span>
-                        <span v-else-if="item.produzido" class="badge bg-success ms-2" style="font-size: 0.9rem;">
-                            <i class="bi bi-check-all me-1"></i>Produzido
+                        <span v-else-if="item.produzido" class="badge-vendas badge-vendas-success badge-vendas-sm ms-2">
+                            <i class="bi bi-check-all"></i> Produzido
                         </span>
                     </td>
                     <td>

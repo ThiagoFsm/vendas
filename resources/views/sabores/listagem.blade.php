@@ -1,27 +1,26 @@
-<div class="container-fluid py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h3 class="fw-bold mb-0">Sabores</h3>
-            <h5 class="text-muted">Gerencie o catálogo de sabores disponíveis</h5>
+            <h2 class="page-title">Sabores</h2>
+            <p class="page-subtitle">Gerencie o catálogo de sabores disponíveis</p>
         </div>
-        <button class="btn btn-confirmar" style="border-radius: 8px;" @click.prevent="abrirModalCriar">
-            Novo Sabor
+        <button type="button" class="btn-confirmar" @click.prevent="abrirModalCriar">
+            <i class="bi bi-plus-lg"></i> Novo Sabor
         </button>
     </div>
 
     <div class="card card-custom">
         <!-- Barra de Filtros e Busca -->
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <div class="d-flex align-items-center flex-wrap gap-2">
+        <div class="vendas-filter-bar">
+            <div class="vendas-filter-group">
                 <!-- Pesquisa de Texto -->
                 <div class="position-relative" style="width: 360px; max-width: 100%; flex-shrink: 0;">
                     <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
                     <input
                         type="text"
-                        class="form-control ps-5 pe-5"
+                        class="form-control vendas-input ps-5 pe-5"
                         placeholder="Buscar pelo nome do sabor..."
                         v-model="termoPesquisa"
-                        style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px;"
                     >
                     <button
                         v-if="termoPesquisa"
@@ -36,11 +35,7 @@
 
                 <!-- Filtro Status -->
                 <div style="width: 200px; max-width: 100%; flex-shrink: 0;">
-                    <select
-                        class="form-select"
-                        v-model="filtroStatus"
-                        style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px;"
-                    >
+                    <select class="form-select vendas-select" v-model="filtroStatus">
                         <option value="">Todos Status</option>
                         <option value="ativo">Ativos</option>
                         <option value="inativo">Inativos</option>
@@ -51,8 +46,7 @@
                 <button
                     v-if="hasFiltrosAtivos"
                     type="button"
-                    class="btn btn-outline-secondary d-flex align-items-center gap-1 text-nowrap"
-                    style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px; flex-shrink: 0;"
+                    class="vendas-btn-limpar"
                     @click="limparFiltros"
                     title="Limpar filtros"
                 >
@@ -76,7 +70,7 @@
                         <th class="text-start">Descrição do Sabor</th>
                         <th>Produtos Vinculados</th>
                         <th>Status</th>
-                        <th style="width: 230px;">Ações</th>
+                        <th style="width: 240px;">Ações</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -111,13 +105,8 @@
                             </td>
                             <td>
                                 <span
-                                    class="badge-status"
-                                    :class="sabor.ativo ? 'bg-success text-white' : 'bg-secondary text-white'"
-                                    :style="{
-                                        border: '2px solid ' + (sabor.ativo ? '#c3e6cb' : '#d6d8db'),
-                                        borderRadius: '30px',
-                                        cursor: 'pointer'
-                                    }"
+                                    class="badge-vendas is-clickable"
+                                    :class="sabor.ativo ? 'badge-vendas-success' : 'badge-vendas-neutral'"
                                     @click="toggleAtivo(sabor)"
                                     :title="sabor.ativo ? 'Clique para desativar' : 'Clique para ativar'"
                                 >
@@ -125,22 +114,22 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="d-flex justify-content-center gap-1">
+                                <div class="d-flex justify-content-center gap-2">
                                     <button
-                                        class="btn-action btn-view"
-                                        style="color: deepskyblue; border-color: deepskyblue; --btn-hover-bg: #C2EFFFFF;"
+                                        type="button"
+                                        class="btn-action btn-action-edit"
                                         @click="abrirModalEditar(sabor)"
                                         title="Editar sabor"
                                     >
-                                        Editar
+                                        <i class="bi bi-pencil-square"></i> Editar
                                     </button>
                                     <button
-                                        class="btn-action btn-view text-danger"
-                                        style="border-color: #fdcece; --btn-hover-bg: #FDCECEFF;"
+                                        type="button"
+                                        class="btn-action btn-action-delete"
                                         @click="excluirSabor(sabor)"
                                         title="Excluir sabor"
                                     >
-                                        Excluir
+                                        <i class="bi bi-trash3"></i> Excluir
                                     </button>
                                 </div>
                             </td>

@@ -1,12 +1,12 @@
-<div class="container-fluid py-2">
-    <div class="config-header">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h2 class="config-title">CONFIGURAÇÕES DO CATÁLOGO</h2>
-            <p class="config-subtitle">Gerencie as categorias, produtos, sabores, tamanhos e bairros</p>
+            <h2 class="page-title">Configurações</h2>
+            <p class="page-subtitle">Gerencie as categorias, produtos, sabores, tamanhos e bairros</p>
         </div>
 
-        <button type="button" class="btn-novo-item" @click.prevent="abrirModalNovoItem">
-            + Novo Item
+        <button type="button" class="btn-confirmar" @click.prevent="abrirModalNovoItem">
+            <i class="bi bi-plus-lg"></i> Novo Item
         </button>
     </div>
 

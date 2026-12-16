@@ -1,26 +1,25 @@
-<div class="container-fluid py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h3 class="fw-bold mb-0">Pronta Entrega</h3>
-            <h5 class="text-muted">Itens já produzidos disponíveis para venda imediata</h5>
+            <h2 class="page-title">Pronta Entrega</h2>
+            <p class="page-subtitle">Itens já produzidos disponíveis para venda imediata</p>
         </div>
-        <button class="btn btn-confirmar" style="border-radius: 8px;" @click.prevent="abrirModalCriar">
-            <i class="bi bi-plus-lg me-1"></i> Novo Item
+        <button type="button" class="btn-confirmar" @click.prevent="abrirModalCriar">
+            <i class="bi bi-plus-lg"></i> Novo Item
         </button>
     </div>
 
     <div class="card card-custom">
         <!-- Barra de Filtros e Busca -->
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <div class="d-flex align-items-center flex-wrap gap-2">
+        <div class="vendas-filter-bar">
+            <div class="vendas-filter-group">
                 <div class="position-relative" style="width: 360px; max-width: 100%; flex-shrink: 0;">
                     <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
                     <input
                         type="text"
-                        class="form-control ps-5 pe-5"
+                        class="form-control vendas-input ps-5 pe-5"
                         placeholder="Buscar por tipo, sabor, tamanho ou pedido..."
                         v-model="termoPesquisa"
-                        style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px;"
                     >
                     <button
                         v-if="termoPesquisa"
@@ -33,12 +32,8 @@
                     </button>
                 </div>
 
-                <div style="width: 230px; max-width: 100%; flex-shrink: 0;">
-                    <select
-                        class="form-select"
-                        v-model="filtroTipo"
-                        style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px;"
-                    >
+                <div style="width: 225px; max-width: 100%; flex-shrink: 0;">
+                    <select class="form-select vendas-select" v-model="filtroTipo">
                         <option value="">Todos os Tipos</option>
                         <option v-for="tipo in tiposDisponiveisFiltro" :key="tipo.id" :value="tipo.id">
                             @{{ tipo.descricao }}
@@ -47,11 +42,7 @@
                 </div>
 
                 <div style="width: 210px; max-width: 100%; flex-shrink: 0;">
-                    <select
-                        class="form-select"
-                        v-model="filtroOrigem"
-                        style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px;"
-                    >
+                    <select class="form-select vendas-select" v-model="filtroOrigem">
                         <option value="">Todas as Origens</option>
                         <option value="pedido">De Pedido</option>
                         <option value="manual">Manual</option>
@@ -61,8 +52,7 @@
                 <button
                     v-if="hasFiltrosAtivos"
                     type="button"
-                    class="btn btn-outline-secondary d-flex align-items-center gap-1 text-nowrap"
-                    style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 48px; flex-shrink: 0;"
+                    class="vendas-btn-limpar"
                     @click="limparFiltros"
                     title="Limpar todos os filtros"
                 >
@@ -72,8 +62,8 @@
             </div>
 
             <div class="text-muted small d-flex align-items-center gap-3">
-                <span>Registros: <strong>@{{ itensFiltrados.length }}</strong></span>
-                <span>Unidades disponíveis: <strong class="text-dark">@{{ totalUnidadesFiltradas }}</strong></span>
+                <span>Total: <strong>@{{ itensFiltrados.length }}</strong> de <strong>@{{ itens.length }}</strong> registro(s)</span>
+                <span>Unidades: <strong class="text-dark">@{{ totalUnidadesFiltradas }}</strong></span>
             </div>
         </div>
 
@@ -83,13 +73,13 @@
                 <table class="table table-hover align-middle table-bordered-custom mb-0">
                     <thead>
                     <tr class="text-center">
-                        <th>Tipo</th>
+                        <th>Tipo de Produto</th>
                         <th class="text-start">Sabor</th>
                         <th>Tamanho</th>
                         <th>Valor Unit.</th>
-                        <th style="width: 110px;">Qtd</th>
+                        <th style="width: 100px;">Qtd</th>
                         <th>Origem</th>
-                        <th style="width: 220px;">Ações</th>
+                        <th style="width: 240px;">Ações</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -106,55 +96,52 @@
                     </tr>
                     <tr v-else-if="itensFiltrados.length === 0">
                         <td colspan="7" class="text-center py-5 text-muted">
-                            <span>Nenhum item encontrado com os filtros selecionados.</span>
+                            <span v-if="termoPesquisa">Nenhum item encontrado para "<strong>@{{ termoPesquisa }}</strong>".</span>
+                            <span v-else>Nenhum item encontrado com os filtros selecionados.</span>
                         </td>
                     </tr>
                     <template v-else>
                         <tr v-for="item in itensFiltrados" :key="item.id" class="text-center">
-                            <td class="fw-semibold text-dark">
+                            <td>
                                 @{{ item.produto && item.produto.tipo_produto ? item.produto.tipo_produto.descricao : '-' }}
                             </td>
                             <td class="text-start">
                                 @{{ item.produto && item.produto.sabor ? item.produto.sabor.descricao : '-' }}
                             </td>
                             <td>
-                                <span class="badge bg-secondary text-white px-2 py-1">
-                                    @{{ item.produto && item.produto.tamanho ? item.produto.tamanho.descricao : '-' }}
-                                </span>
+                                @{{ item.produto && item.produto.tamanho ? item.produto.tamanho.descricao : '-' }}
                             </td>
                             <td class="fw-bold text-success">
                                 @{{ item.produto ? formatarValor(item.produto.valor_produto) : '-' }}
                             </td>
+                            <td class="fw-bold text-dark">
+                                @{{ item.quantidade }}
+                            </td>
                             <td>
-                                <span class="badge bg-light text-dark border px-3 py-1 fw-bold fs-6">
-                                    @{{ item.quantidade }}x
+                                <span v-if="item.pedido_origem_id" class="badge-vendas badge-vendas-info">
+                                    <i class="bi bi-receipt"></i> Pedido #@{{ item.pedido_origem_id }}
+                                </span>
+                                <span v-else class="badge-vendas badge-vendas-neutral">
+                                    <i class="bi bi-pencil"></i> Manual
                                 </span>
                             </td>
                             <td>
-                                <span v-if="item.pedido_origem_id" class="badge bg-info text-dark px-2 py-1">
-                                    <i class="bi bi-receipt me-1"></i> Pedido #@{{ item.pedido_origem_id }}
-                                </span>
-                                <span v-else class="badge bg-light text-secondary border px-2 py-1">
-                                    <i class="bi bi-pencil me-1"></i> Manual
-                                </span>
-                            </td>
-                            <td>
-                                <div class="d-flex justify-content-center gap-1">
+                                <div class="d-flex justify-content-center gap-2">
                                     <button
-                                        class="btn-action btn-view"
-                                        style="color: #0d6efd; border-color: #0d6efd; --btn-hover-bg: #E7F1FFFF;"
+                                        type="button"
+                                        class="btn-action btn-action-edit"
                                         @click.prevent="abrirModalEditar(item)"
                                         title="Editar item à pronta entrega"
                                     >
-                                        <i class="bi bi-pencil-square me-1"></i> Editar
+                                        <i class="bi bi-pencil-square"></i> Editar
                                     </button>
                                     <button
-                                        class="btn-action btn-view text-danger"
-                                        style="border-color: #fdcece; --btn-hover-bg: #FDCECEFF;"
+                                        type="button"
+                                        class="btn-action btn-action-delete"
                                         @click.prevent="excluirItem(item)"
                                         title="Excluir item da pronta entrega"
                                     >
-                                        <i class="bi bi-trash3 me-1"></i> Excluir
+                                        <i class="bi bi-trash3"></i> Excluir
                                     </button>
                                 </div>
                             </td>

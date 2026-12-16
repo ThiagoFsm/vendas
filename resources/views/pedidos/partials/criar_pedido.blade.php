@@ -1,8 +1,8 @@
-<div class="container-fluid py-4" style="font-size: 18px">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h3 class="fw-bold mb-0">@{{ isEditing ? ('Editar Pedido #' + pedidoId) : 'Novo Pedido' }}</h3>
-            <p class="text-muted small">@{{ isEditing ? 'Altere os dados do pedido' : 'Preencha os dados para registrar um novo pedido' }}</p>
+            <h2 class="page-title">@{{ isEditing ? ('Editar Pedido #' + pedidoId) : 'Novo Pedido' }}</h2>
+            <p class="page-subtitle">@{{ isEditing ? 'Altere os dados do pedido' : 'Preencha os dados para registrar um novo pedido' }}</p>
         </div>
         <div class="d-flex align-items-center gap-2">
             <button

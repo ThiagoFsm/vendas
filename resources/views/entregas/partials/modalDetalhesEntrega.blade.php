@@ -100,7 +100,7 @@
                         </div>
                         <div class="col-md-6">
                             <span class="text-muted small d-block">Status de Pagamento:</span>
-                            <span class="badge" :class="dadosModal.pedido.pago ? 'bg-success text-white' : 'bg-warning text-white'" style="border-radius: 30px;">
+                            <span class="badge-vendas badge-vendas-sm" :class="dadosModal.pedido.pago ? 'badge-vendas-success' : 'badge-vendas-warning'">
                                 @{{ dadosModal.pedido.pago ? 'Pago' : 'Pendente' }}
                             </span>
                         </div>
@@ -145,8 +145,8 @@
                                 <td class="fw-bold">@{{ produto.pivot?.quantidade || 1 }}</td>
                                 <td class="text-start">
                                     <span>@{{ produto.tipo_produto ? produto.tipo_produto.descricao : '-' }}</span>
-                                    <span v-if="produto.pivot && produto.pivot.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.85rem;">
-                                        <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                                    <span v-if="produto.pivot && produto.pivot.pronta_entrega" class="badge-vendas badge-vendas-primary badge-vendas-sm ms-2">
+                                        <i class="bi bi-lightning-charge-fill"></i> Pronta entrega
                                     </span>
                                 </td>
                                 <td>@{{ produto.sabor ? produto.sabor.descricao : '-' }}</td>

@@ -1,8 +1,11 @@
 <div v-if="modalNovoItem" v-cloak class="modal-overlay">
-    <div class="modal-content-custom" style="width: 95%; max-width: 660px; max-height: 92vh; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; animation: modalIn 0.3s ease-out;">
-        <div class="modal-header-custom d-flex justify-content-between align-items-center">
-            <h3 class="m-0 fs-5">Novo Item no Catálogo</h3>
-            <span @click.prevent="fecharModalNovoItem" style="cursor: pointer; font-size: 1.5625rem;" title="Fechar">
+    <div class="modal-content-custom" style="max-width: 660px;">
+        <div class="modal-header-custom">
+            <h3>
+                <i class="bi bi-gear"></i>
+                <span>Novo Item no Catálogo</span>
+            </h3>
+            <span class="modal-close-btn" @click.prevent="fecharModalNovoItem" title="Fechar">
                 <i class="bi bi-x-lg"></i>
             </span>
         </div>
@@ -139,11 +142,11 @@
                 </div>
             </div>
 
-            <div class="modal-footer-custom px-4 py-3 d-flex justify-content-end gap-2" style="background-color: #f8f9fa; border-top: 1px solid #e9ecef;">
-                <button type="button" class="btn btn-fechar" @click="fecharModalNovoItem" :disabled="criandoItem">
+            <div class="modal-footer-custom">
+                <button type="button" class="btn-fechar" @click="fecharModalNovoItem" :disabled="criandoItem">
                     Cancelar
                 </button>
-                <button type="submit" class="btn btn-confirmar" :disabled="criandoItem">
+                <button type="submit" class="btn-confirmar" :disabled="criandoItem">
                     <span v-if="criandoItem" class="spinner-border spinner-border-sm me-1" role="status"></span>
                     <span>@{{ criandoItem ? 'Salvando...' : 'Cadastrar Item' }}</span>
                 </button>

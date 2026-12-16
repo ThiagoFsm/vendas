@@ -105,101 +105,6 @@
             padding-left: 0.75rem !important; /* Alinha com o padding padrão do Bootstrap 5 */
         }
 
-        /* Overlay da Modal */
-        .modal-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.5); /* Escurece o fundo */
-            backdrop-filter: blur(2px); /* Efeito de desfoque moderno */
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 2000; /* Acima da sidebar (que está em 1000) */
-            transition: opacity 0.3s ease;
-        }
-
-        /* Container da Modal */
-        .modal-content-custom {
-            background: #ffffff;
-            width: 90%;
-            max-width: 800px;
-            border-radius: 12px; /* Seguindo a tendência do seu Select2 */
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-            overflow: hidden;
-            animation: modalIn 0.3s ease-out;
-        }
-
-        /* Header da Modal - Usando o tom da sua Sidebar */
-        .modal-header-custom {
-            background: #212529; /* Mesma cor da sua sidebar */
-            color: #ffffff;
-            padding: 15px 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .modal-header-custom h3 {
-            margin: 0;
-            font-size: 1.5625rem;
-            font-weight: 500;
-        }
-
-        /* Body da Modal */
-        .modal-body-custom {
-            padding: 20px;
-            color: #343a40;
-        }
-
-        /* Estilização de inputs dentro da modal para combinar com seu Select2 */
-        .modal-body-custom input:not([type="checkbox"]):not([type="radio"]),
-        .modal-body-custom select,
-        .modal-body-custom textarea {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid #dee2e6;
-            border-radius: 8px; /* Combinando com o seu Select2 */
-            margin-top: 5px;
-            margin-bottom: 15px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        .modal-body-custom .input-group input {
-            width: 1%;
-            margin-top: 0;
-            margin-bottom: 0;
-        }
-
-        .modal-body-custom input:focus {
-            border-color: #212529;
-        }
-
-        .modal-overlay {
-            position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.5);
-            display: flex; align-items: center; justify-content: center;
-        }
-        .modal-content {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            min-width: 300px;
-        }
-
-        /* Footer da Modal */
-        .modal-footer-custom {
-            padding: 8px 12px;
-            border-top: 1px solid #eee;
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-        }
-
         /* Modal Scrollable Body & Custom Scrollbar */
         .modal-body-scrollable {
             max-height: 75vh;
@@ -213,17 +118,17 @@
         }
 
         .modal-body-scrollable::-webkit-scrollbar-track {
-            background: #212529;
+            background: #e5e7eb;
             border-radius: 4px;
         }
 
         .modal-body-scrollable::-webkit-scrollbar-thumb {
-            background: #495057;
+            background: #9ca3af;
             border-radius: 4px;
         }
 
         .modal-body-scrollable::-webkit-scrollbar-thumb:hover {
-            background: #6c757d;
+            background: #6b7280;
         }
 
         .table-sticky {
@@ -251,37 +156,6 @@
             box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.2);
         }
 
-        /* Botões */
-        .btn-fechar {
-            background: #444747;
-            color: white;
-            border-color: white;
-            padding: 8px 18px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .btn-fechar:hover {
-            background: #343a40;
-            color: white;
-        }
-
-        .btn-confirmar {
-            background: #b5ffb5;
-            color: black;
-            border-color: black;
-            padding: 8px 18px;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .btn-confirmar:hover {
-            background: lightgreen;
-            color: black;
-        }
-
         /*botões sabores*/
         .btn-sabor {
             border-color: white;
@@ -293,18 +167,6 @@
 
         .btn-sabor:hover {
             color: black;
-        }
-
-        .btn-marcar-feito {
-            color: green;
-            /*padding: 0.5px 4px;*/
-            border-radius: 8px;
-        }
-
-        /* Animação de entrada */
-        @keyframes modalIn {
-            from { transform: translateY(-20px); opacity: 0; }
-            to { transform: translateY(0); opacity: 1; }
         }
 
         /* Força o container do SweetAlert a ficar acima da sua modal */
@@ -365,7 +227,9 @@
 </nav>
 
 <main class="main-container" id="main-content">
-    <button class="btn btn-dark mb-4" id="toggleSidebar">☰ Menu</button>
+    <button class="btn btn-dark mb-4 d-inline-flex align-items-center gap-2" id="toggleSidebar" style="border-radius: 8px;">
+        <i class="bi bi-list fs-5"></i> Menu
+    </button>
 
     <div id="app" v-cloak>
         @yield('content')

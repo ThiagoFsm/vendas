@@ -1,11 +1,11 @@
-<div class="container-fluid py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-3">
+    <div class="page-header">
         <div>
-            <h3 class="fw-bold mb-0">Entregas</h3>
-            <h5 class="text-muted">Acompanhe as entregas e despachos de pedidos</h5>
+            <h2 class="page-title">Entregas</h2>
+            <p class="page-subtitle">Acompanhe as entregas e despachos de pedidos</p>
         </div>
         <div class="d-flex gap-2">
-            <span class="badge bg-white text-dark border px-3 py-2 d-flex align-items-center gap-1 shadow-sm">
+            <span class="badge-vendas badge-vendas-neutral shadow-sm">
                 <i class="bi bi-truck text-primary"></i>
                 Total: <strong>@{{ entregas.length }}</strong>
             </span>
@@ -187,19 +187,13 @@
                             <td>
                                 <div class="d-flex flex-column gap-1 align-items-center" v-if="entrega.pedido">
                                     <span
-                                        class="badge-status"
-                                        :class="entrega.pedido.pago ? 'bg-success text-white' : 'bg-warning text-white'"
-                                        :style="{
-                                            border: '2px solid ' + (entrega.pedido.pago ? '#c3e6cb' : '#ffeeba'),
-                                            borderRadius: '30px',
-                                            padding: '0.25rem 0.6rem'
-                                        }">
+                                        class="badge-vendas badge-vendas-sm"
+                                        :class="entrega.pedido.pago ? 'badge-vendas-success' : 'badge-vendas-warning'">
                                         @{{ entrega.pedido.pago ? 'Pago' : 'Pendente' }}
                                     </span>
                                     <span
-                                        class="badge"
-                                        :class="entrega.pedido.produzido ? 'bg-success text-white' : 'bg-secondary text-white'"
-                                        style="font-size: 1.0125rem; border-radius: 30px;">
+                                        class="badge-vendas badge-vendas-sm"
+                                        :class="entrega.pedido.produzido ? 'badge-vendas-success' : 'badge-vendas-neutral'">
                                         @{{ entrega.pedido.produzido ? 'Produzido' : 'À fazer' }}
                                     </span>
                                 </div>
@@ -207,30 +201,29 @@
                             </td>
                             <td>
                                 <span
-                                    class="badge"
-                                    :class="entrega.realizada ? 'bg-success text-white' : 'bg-secondary text-white'"
-                                    style="border-radius: 30px; font-size: 1.0625rem; padding: 0.35rem 0.6rem;">
-                                    <i class="bi" :class="entrega.realizada ? 'bi-check2-circle me-1' : 'bi-clock me-1'"></i>
+                                    class="badge-vendas"
+                                    :class="entrega.realizada ? 'badge-vendas-success' : 'badge-vendas-neutral'">
+                                    <i class="bi" :class="entrega.realizada ? 'bi-check2-circle' : 'bi-clock'"></i>
                                     @{{ entrega.realizada ? 'Realizada' : 'Pendente' }}
                                 </span>
                             </td>
                             <td>
-                                <div class="d-flex justify-content-center gap-1">
+                                <div class="d-flex justify-content-center gap-2">
                                     <button
-                                        class="btn-action btn-view"
-                                        style="border-color: #2d3238; --btn-hover-bg: #E4E4E4FF;"
+                                        type="button"
+                                        class="btn-action btn-action-details"
                                         @click.prevent="abrirModalDetalhes(entrega)"
                                         title="Ver detalhes da entrega"
                                     >
-                                        <i class="bi bi-eye me-1"></i> Detalhes
+                                        <i class="bi bi-eye"></i> Detalhes
                                     </button>
                                     <button
-                                        class="btn-action btn-view"
-                                        style="color: #0d6efd; border-color: #0d6efd; --btn-hover-bg: #E7F1FFFF;"
+                                        type="button"
+                                        class="btn-action btn-action-edit"
                                         @click.prevent="abrirModalEditar(entrega)"
                                         title="Editar agendamento e dados da entrega"
                                     >
-                                        <i class="bi bi-pencil-square me-1"></i> Editar
+                                        <i class="bi bi-pencil-square"></i> Editar
                                     </button>
                                 </div>
                             </td>
