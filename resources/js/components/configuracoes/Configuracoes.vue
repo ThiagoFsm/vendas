@@ -401,7 +401,8 @@ export default {
 
         async salvarNovoItem() {
             if (this.novoItem.tipo_item === 'produto') {
-                if (!this.novoItem.tipo_produto_id || !this.novoItem.sabor_id || !this.novoItem.tamanho_id || !this.novoItem.valor_produto) {
+                const valorVazio = this.novoItem.valor_produto === '' || this.novoItem.valor_produto === null || this.novoItem.valor_produto === undefined;
+                if (!this.novoItem.tipo_produto_id || !this.novoItem.sabor_id || !this.novoItem.tamanho_id || valorVazio) {
                     window.Toast.fire({
                         icon: 'warning',
                         title: 'Preencha todos os campos obrigatórios do produto.'
@@ -432,7 +433,9 @@ export default {
 
                 this.fecharModalNovoItem();
             } catch (error) {
-                const msg = error.response?.data?.message || 'Erro ao cadastrar item.';
+                const erros = error.response?.data?.errors;
+                const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
+                const msg = primeiroErro || error.response?.data?.message || 'Erro ao cadastrar item.';
                 window.Toast.fire({
                     icon: 'error',
                     title: msg

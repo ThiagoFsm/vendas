@@ -20,6 +20,7 @@
                         class="form-control"
                         placeholder="Ex: Nutella, Ninho com Nutella, Paçoca..."
                         v-model="form.descricao"
+                        maxlength="120"
                         required
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >

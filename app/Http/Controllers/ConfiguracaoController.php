@@ -197,6 +197,18 @@ class ConfiguracaoController extends Controller
 
             $validado['ativo'] = $validado['ativo'] ?? true;
 
+            $produtoDuplicado = Produto::query()
+                ->where('tipo_produto_id', (int) $validado['tipo_produto_id'])
+                ->where('sabor_id', (int) $validado['sabor_id'])
+                ->where('tamanho_id', (int) $validado['tamanho_id'])
+                ->exists();
+
+            if ($produtoDuplicado) {
+                return response()->json([
+                    'message' => 'Já existe um produto cadastrado com esta combinação de tipo, sabor e tamanho.',
+                ], 422);
+            }
+
             $produto = Produto::create($validado);
             $produto->load(['tipoProduto', 'sabor', 'tamanho']);
 
@@ -221,16 +233,29 @@ class ConfiguracaoController extends Controller
 
         $validado['ativo'] = $validado['ativo'] ?? true;
 
-        $item = match ($tipo) {
-            'tipo_produto' => TipoProduto::create($validado),
-            'sabor' => Sabor::create($validado),
-            'tamanho' => Tamanho::create($validado),
+        $descricaoNormalizada = mb_strtolower($validado['descricao']);
+        $duplicado = match ($tipo) {
+            'tipo_produto' => TipoProduto::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
+            'sabor' => Sabor::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
+            'tamanho' => Tamanho::query()->whereRaw('LOWER(TRIM(descricao)) = ?', [$descricaoNormalizada])->exists(),
         };
 
         $rotulo = match ($tipo) {
             'tipo_produto' => 'Tipo de produto',
             'sabor' => 'Sabor',
             'tamanho' => 'Tamanho',
+        };
+
+        if ($duplicado) {
+            return response()->json([
+                'message' => "Já existe um(a) {$rotulo} cadastrado(a) com esta descrição.",
+            ], 422);
+        }
+
+        $item = match ($tipo) {
+            'tipo_produto' => TipoProduto::create($validado),
+            'sabor' => Sabor::create($validado),
+            'tamanho' => Tamanho::create($validado),
         };
 
         return response()->json([

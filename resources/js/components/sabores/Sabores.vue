@@ -147,7 +147,9 @@ export default {
                 await this.buscarSabores();
 
             } catch (error) {
-                const msg = error.response?.data?.message || 'Erro ao salvar sabor.';
+                const erros = error.response?.data?.errors;
+                const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
+                const msg = primeiroErro || error.response?.data?.message || 'Erro ao salvar sabor.';
                 window.Toast.fire({
                     icon: 'error',
                     title: msg

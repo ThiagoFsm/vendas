@@ -38,9 +38,9 @@ class ProdutoController extends Controller
     public function dependencias(): JsonResponse
     {
         return response()->json([
-            'tipoProdutos' => TipoProduto::where('ativo', true)->orderBy('descricao')->get(),
-            'sabores'      => Sabor::where('ativo', true)->orderBy('descricao')->get(),
-            'tamanhos'     => Tamanho::where('ativo', true)->orderBy('id')->get(),
+            'tipoProdutos' => TipoProduto::orderByDesc('ativo')->orderBy('descricao')->get(),
+            'sabores' => Sabor::orderByDesc('ativo')->orderBy('descricao')->get(),
+            'tamanhos' => Tamanho::orderByDesc('ativo')->orderBy('id')->get(),
         ]);
     }
 

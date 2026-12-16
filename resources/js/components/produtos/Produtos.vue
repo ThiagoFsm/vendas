@@ -164,7 +164,8 @@ export default {
         },
 
         async salvarProduto() {
-            if (!this.form.tipo_produto_id || !this.form.sabor_id || !this.form.tamanho_id || !this.form.valor_produto) {
+            const valorVazio = this.form.valor_produto === '' || this.form.valor_produto === null || this.form.valor_produto === undefined;
+            if (!this.form.tipo_produto_id || !this.form.sabor_id || !this.form.tamanho_id || valorVazio) {
                 window.Toast.fire({
                     icon: 'warning',
                     title: 'Preencha todos os campos obrigatórios.'
@@ -200,7 +201,9 @@ export default {
                 await this.buscarProdutos();
 
             } catch (error) {
-                const msg = error.response?.data?.message || 'Erro ao salvar produto.';
+                const erros = error.response?.data?.errors;
+                const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
+                const msg = primeiroErro || error.response?.data?.message || 'Erro ao salvar produto.';
                 window.Toast.fire({
                     icon: 'error',
                     title: msg

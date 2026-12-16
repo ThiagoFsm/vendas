@@ -23,7 +23,7 @@
                     >
                         <option value="">Selecione o tipo de produto...</option>
                         <option v-for="tipo in dependencias.tipoProdutos" :key="tipo.id" :value="tipo.id">
-                            @{{ tipo.descricao }}
+                            @{{ tipo.descricao }}@{{ tipo.ativo === false ? ' (Inativo)' : '' }}
                         </option>
                     </select>
                 </div>
@@ -42,7 +42,7 @@
                     >
                         <option value="">Selecione o sabor...</option>
                         <option v-for="sabor in dependencias.sabores" :key="sabor.id" :value="sabor.id">
-                            @{{ sabor.descricao }}
+                            @{{ sabor.descricao }}@{{ sabor.ativo === false ? ' (Inativo)' : '' }}
                         </option>
                     </select>
                 </div>
@@ -61,7 +61,7 @@
                     >
                         <option value="">Selecione o tamanho...</option>
                         <option v-for="tam in dependencias.tamanhos" :key="tam.id" :value="tam.id">
-                            @{{ tam.descricao }}
+                            @{{ tam.descricao }}@{{ tam.ativo === false ? ' (Inativo)' : '' }}
                         </option>
                     </select>
                 </div>
