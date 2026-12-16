@@ -5,6 +5,7 @@ export default {
     data() {
         return {
             isEditing: false,
+            pedidoAtivo: true,
             isLoading: false,
             salvando: false,
             cliente: null,
@@ -14,6 +15,8 @@ export default {
             tamanhos: [],
             vendedores: [],
             bairros: [],
+            prontaEntregaDisponivel: {},
+            prontaEntregaOriginalPedido: {},
             item: {
                 tipo_produto_id: '',
                 sabor_id: '',
@@ -44,7 +47,7 @@ export default {
                 periodo: '',
                 horas: ''
             },
-            valor_antecipado: 0.00,
+            valor_antecipado: '0,00',
             valor_total_itens: 0.00,
             valor_total_pedido: 0.00
         }
@@ -189,6 +192,32 @@ export default {
     },
 
     methods: {
+        parseMoeda(valor) {
+            if (typeof valor === 'number') {
+                return Number.isNaN(valor) ? 0 : valor;
+            }
+            if (typeof valor !== 'string') {
+                return 0;
+            }
+            const limpo = valor.replace(/R\$/g, '').replace(/\s+/g, '').trim();
+            if (!limpo) return 0;
+
+            const normalizado = limpo.includes(',')
+                ? limpo.replace(/\./g, '').replace(',', '.')
+                : limpo;
+
+            const numero = parseFloat(normalizado);
+            return Number.isNaN(numero) ? 0 : numero;
+        },
+
+        formatarMoeda(valor) {
+            const numero = this.parseMoeda(valor);
+            return numero.toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        },
+
         async carregarDependencias() {
             try {
                 const endpoint = this.clienteId
@@ -202,6 +231,7 @@ export default {
                     this.tamanhos = response.data.tamanhos || [];
                     this.vendedores = response.data.vendedores || [];
                     this.bairros = response.data.bairros || [];
+                    this.prontaEntregaDisponivel = response.data.prontaEntregaDisponivel || {};
                     if (response.data.cliente) {
                         this.cliente = response.data.cliente;
                     }
@@ -218,12 +248,26 @@ export default {
                 const pedido = response.data;
                 if (!pedido) return;
 
-                this.cliente = pedido.cliente;
+                this.pedidoAtivo = pedido.ativo !== undefined ? Boolean(pedido.ativo) : true;
+
+                if (pedido.cliente) {
+                    this.cliente = {
+                        ...pedido.cliente,
+                        vendedor: pedido.cliente.vendedor || this.cliente?.vendedor || null
+                    };
+                }
 
                 if (Array.isArray(pedido.produtos)) {
+                    const mapaOriginalPE = {};
                     this.itens_pedido = pedido.produtos.map(p => {
                         const qtd = p.pivot ? Number(p.pivot.quantidade) : 1;
                         const unitVal = Number(p.valor_produto) || 0;
+                        const ehProntaEntrega = p.pivot ? Boolean(p.pivot.pronta_entrega) : false;
+
+                        if (ehProntaEntrega) {
+                            mapaOriginalPE[p.id] = (mapaOriginalPE[p.id] || 0) + qtd;
+                        }
+
                         return {
                             produto_id: p.id,
                             produto: p.tipo_produto ? p.tipo_produto.descricao : (p.descricao || ''),
@@ -231,15 +275,17 @@ export default {
                             tamanho: p.tamanho ? p.tamanho.descricao : '',
                             quantidade: qtd,
                             produzido: p.pivot ? !!p.pivot.produzido : false,
+                            pronta_entrega: ehProntaEntrega,
                             valor: qtd * unitVal
                         };
                     });
+                    this.prontaEntregaOriginalPedido = mapaOriginalPE;
                     this.listar = this.itens_pedido.length > 0;
                     this.valor_total_itens = this.itens_pedido.reduce((acc, item) => acc + Number(item.valor), 0);
                 }
 
-                this.valor_antecipado = pedido.valor_antecipado ?? 0;
-                this.valor_total_pedido = pedido.valor_total ?? 0;
+                this.valor_antecipado = this.formatarMoeda(pedido.valor_antecipado ?? 0);
+                this.valor_total_pedido = this.parseMoeda(pedido.valor_total ?? 0);
 
                 const formatDate = (dateStr) => {
                     if (!dateStr) return '';
@@ -248,16 +294,16 @@ export default {
 
                 if (pedido.entrega_retirada) {
                     const er = pedido.entrega_retirada;
-                    if (er.valor_uber > 0 || (er.bairro_id && er.rua)) {
-                        this.entrega_retirada = 'uber';
-                        this.uber = {
-                            bairro_id: er.bairro_id || '',
-                            rua: er.rua || '',
-                            numero: er.numero || '',
+                    const tipoModel = pedido.entrega_retirada_type || '';
+                    const isRetirada = tipoModel.includes('Retirada') || (!tipoModel && !er.entregador_id && !er.rua && !er.bairro_id && er.valor_uber === undefined);
+
+                    if (isRetirada) {
+                        this.entrega_retirada = 'retirada';
+                        this.retirada = {
+                            bairro: er.bairro || '',
                             data: formatDate(er.data),
                             periodo: er.periodo || '',
-                            horas: er.horas ? er.horas.substring(0, 5) : '',
-                            valor_uber: er.valor_uber || '0,00'
+                            horas: er.horas ? er.horas.substring(0, 5) : ''
                         };
                     } else if (er.entregador_id) {
                         this.entrega_retirada = 'entrega';
@@ -268,12 +314,15 @@ export default {
                             horas: er.horas ? er.horas.substring(0, 5) : ''
                         };
                     } else {
-                        this.entrega_retirada = 'retirada';
-                        this.retirada = {
-                            bairro: er.bairro || '',
+                        this.entrega_retirada = 'uber';
+                        this.uber = {
+                            bairro_id: er.bairro_id || '',
+                            rua: er.rua || '',
+                            numero: er.numero || '',
                             data: formatDate(er.data),
                             periodo: er.periodo || '',
-                            horas: er.horas ? er.horas.substring(0, 5) : ''
+                            horas: er.horas ? er.horas.substring(0, 5) : '',
+                            valor_uber: this.formatarMoeda(er.valor_uber ?? 0)
                         };
                     }
                 }
@@ -288,21 +337,61 @@ export default {
         },
 
         recalcularTotal() {
-            let valorUber = 0;
-            if (this.entrega_retirada === 'uber' && this.uber.valor_uber) {
-                if (typeof this.uber.valor_uber === 'number') {
-                    valorUber = this.uber.valor_uber;
-                } else {
-                    const valorString = String(this.uber.valor_uber);
-                    valorUber = parseFloat(valorString.replace(/\./g, '').replace(',', '.')) || 0;
-                }
-            }
-            this.valor_total_pedido = (Number(this.valor_total_itens) || 0) + valorUber;
+            const valorUber = this.entrega_retirada === 'uber'
+                ? this.parseMoeda(this.uber.valor_uber)
+                : 0;
+            this.valor_total_pedido = Number(((Number(this.valor_total_itens) || 0) + valorUber).toFixed(2));
         },
 
-        adicionarItem() {
+        quantidadeProntaEntregaRestante(produtoId) {
+            const pid = Number(produtoId);
+            const estoqueBanco = Number(this.prontaEntregaDisponivel[pid] || 0);
+            const originalDoPedido = Number(this.prontaEntregaOriginalPedido[pid] || 0);
+            const alocadoNoForm = this.itens_pedido
+                .filter(i => Number(i.produto_id) === pid && Boolean(i.pronta_entrega))
+                .reduce((acc, i) => acc + Number(i.quantidade || 0), 0);
+
+            return Math.max(0, estoqueBanco + originalDoPedido - alocadoNoForm);
+        },
+
+        inserirOuSomarItem(produtoEncontrado, qtd, produzido, prontaEntrega) {
+            const valorTotal = qtd * Number(produtoEncontrado.valor_produto);
+            const itemExistente = this.itens_pedido.find(
+                i => Number(i.produto_id) === Number(produtoEncontrado.id) &&
+                    Boolean(i.pronta_entrega) === Boolean(prontaEntrega) &&
+                    Boolean(i.produzido) === Boolean(produzido)
+            );
+
+            if (itemExistente) {
+                this.$set(itemExistente, 'quantidade', Number(itemExistente.quantidade) + qtd);
+                this.$set(itemExistente, 'valor', Number(itemExistente.valor) + valorTotal);
+                this.valor_total_itens += valorTotal;
+                return true;
+            }
+
+            this.itens_pedido.push({
+                produto_id: produtoEncontrado.id,
+                produto: produtoEncontrado.tipo_produto ? produtoEncontrado.tipo_produto.descricao : '',
+                sabor: produtoEncontrado.sabor ? produtoEncontrado.sabor.descricao : '',
+                tamanho: produtoEncontrado.tamanho ? produtoEncontrado.tamanho.descricao : '',
+                quantidade: qtd,
+                valor: valorTotal,
+                produzido: Boolean(produzido),
+                pronta_entrega: Boolean(prontaEntrega)
+            });
+            this.valor_total_itens += valorTotal;
+            return false;
+        },
+
+        async adicionarItem() {
             if (!this.item.tipo_produto_id || !this.item.sabor_id || !this.item.tamanho_id || !this.item.quantidade) {
                 window.Toast.fire({ icon: 'warning', title: 'Preencha todos os campos do item.' });
+                return;
+            }
+
+            const qtd = Number(this.item.quantidade);
+            if (!Number.isInteger(qtd) || qtd < 1) {
+                window.Toast.fire({ icon: 'warning', title: 'Informe uma quantidade inteira maior ou igual a 1.' });
                 return;
             }
 
@@ -317,33 +406,61 @@ export default {
                 return;
             }
 
-            const qtd = Number(this.item.quantidade);
-            const valorTotal = qtd * Number(produtoEncontrado.valor_produto);
+            const disponivelPE = this.quantidadeProntaEntregaRestante(produtoEncontrado.id);
 
-            // Se o item (produto, sabor e tamanho) já estiver na lista, soma a quantidade e o valor
-            const itemExistente = this.itens_pedido.find(
-                i => Number(i.produto_id) === Number(produtoEncontrado.id)
-            );
+            if (disponivelPE > 0) {
+                const usarTudoPE = disponivelPE >= qtd;
+                const qtdPE = usarTudoPE ? qtd : disponivelPE;
+                const qtdNormal = qtd - qtdPE;
 
-            if (itemExistente) {
-                this.$set(itemExistente, 'quantidade', Number(itemExistente.quantidade) + qtd);
-                this.$set(itemExistente, 'valor', Number(itemExistente.valor) + valorTotal);
-                this.valor_total_itens += valorTotal;
-                window.Toast.fire({ icon: 'info', title: 'Quantidade do item somada ao pedido.' });
+                const texto = usarTudoPE
+                    ? `Há ${disponivelPE} unidade(s) deste produto à pronta entrega. Deseja usar ${qtdPE} unidade(s) da pronta entrega?`
+                    : `Há ${disponivelPE} unidade(s) deste produto à pronta entrega. Deseja usar ${qtdPE} da pronta entrega e deixar ${qtdNormal} para produção?`;
+
+                const decisao = await Swal.fire({
+                    title: 'Item disponível à pronta entrega',
+                    text: texto,
+                    icon: 'question',
+                    showDenyButton: true,
+                    showCancelButton: true,
+                    confirmButtonColor: '#0d6efd',
+                    denyButtonColor: '#212529',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: usarTudoPE
+                        ? `Usar ${qtdPE} da pronta entrega`
+                        : `Usar ${qtdPE} pronta entrega + ${qtdNormal} produção`,
+                    denyButtonText: 'Produzir tudo normalmente',
+                    cancelButtonText: 'Cancelar'
+                });
+
+                if (decisao.isDismissed) {
+                    return;
+                }
+
+                if (decisao.isConfirmed) {
+                    this.inserirOuSomarItem(produtoEncontrado, qtdPE, true, true);
+                    if (qtdNormal > 0) {
+                        this.inserirOuSomarItem(produtoEncontrado, qtdNormal, false, false);
+                    }
+                    window.Toast.fire({
+                        icon: 'success',
+                        title: qtdNormal > 0
+                            ? `${qtdPE}x à pronta entrega e ${qtdNormal}x para produção adicionados.`
+                            : `${qtdPE}x à pronta entrega adicionado ao pedido.`
+                    });
+                } else {
+                    const somado = this.inserirOuSomarItem(produtoEncontrado, qtd, false, false);
+                    window.Toast.fire({
+                        icon: somado ? 'info' : 'success',
+                        title: somado ? 'Quantidade do item somada ao pedido.' : 'Item adicionado ao pedido.'
+                    });
+                }
             } else {
-                const item = {
-                    produto_id: produtoEncontrado.id,
-                    produto: produtoEncontrado.tipo_produto ? produtoEncontrado.tipo_produto.descricao : '',
-                    sabor: produtoEncontrado.sabor ? produtoEncontrado.sabor.descricao : '',
-                    tamanho: produtoEncontrado.tamanho ? produtoEncontrado.tamanho.descricao : '',
-                    quantidade: qtd,
-                    valor: valorTotal,
-                    produzido: false
-                };
-
-                this.itens_pedido.push(item);
-                this.valor_total_itens += valorTotal;
-                window.Toast.fire({ icon: 'success', title: 'Item adicionado ao pedido.' });
+                const somado = this.inserirOuSomarItem(produtoEncontrado, qtd, false, false);
+                window.Toast.fire({
+                    icon: somado ? 'info' : 'success',
+                    title: somado ? 'Quantidade do item somada ao pedido.' : 'Item adicionado ao pedido.'
+                });
             }
 
             this.listar = true;
@@ -353,7 +470,13 @@ export default {
         excluirItem(index) {
             const item = this.itens_pedido[index];
             if (item) {
-                this.valor_total_itens -= Number(item.valor);
+                if (this.isEditing && item.produzido) {
+                    window.Toast?.fire({
+                        icon: 'info',
+                        title: 'Item já produzido: será enviado para Pronta Entrega ao salvar o pedido.'
+                    });
+                }
+                this.valor_total_itens = Math.max(0, Number((this.valor_total_itens - Number(item.valor)).toFixed(2)));
                 this.itens_pedido.splice(index, 1);
             }
 
@@ -374,10 +497,27 @@ export default {
             });
         },
 
+        limparFormulario() {
+            this.limparCamposItem();
+            this.itens_pedido = [];
+            this.listar = false;
+            this.valor_total_itens = 0;
+            this.valor_antecipado = '0,00';
+            this.entrega_retirada = '';
+            this.resetarDadosEntrega('');
+            this.recalcularTotal();
+        },
+
         retirada_entrega() {
-            if (this.entrega_retirada === 'uber') return this.uber;
-            if (this.entrega_retirada === 'retirada') return this.retirada;
-            if (this.entrega_retirada === 'entrega') return this.entrega;
+            if (this.entrega_retirada === 'uber') {
+                const valorUber = this.parseMoeda(this.uber.valor_uber);
+                return {
+                    ...this.uber,
+                    valor_uber: valorUber > 0 ? valorUber : null
+                };
+            }
+            if (this.entrega_retirada === 'retirada') return { ...this.retirada };
+            if (this.entrega_retirada === 'entrega') return { ...this.entrega };
             return null;
         },
 
@@ -391,6 +531,83 @@ export default {
             }
             if (tipoSelecionado !== 'retirada') {
                 this.retirada = { bairro: '', data: '', periodo: '', horas: '' };
+            }
+        },
+
+        validarEntregaRetirada() {
+            if (!this.entrega_retirada) {
+                window.Toast?.fire({ icon: 'warning', title: 'Selecione a modalidade (Uber, Retirada ou Entrega).' });
+                return false;
+            }
+
+            if (this.entrega_retirada === 'uber') {
+                if (!this.uber.bairro_id) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Selecione o bairro para o envio por Uber.' });
+                    return false;
+                }
+                if (!this.uber.rua || !this.uber.rua.trim()) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Informe a rua para o envio por Uber.' });
+                    return false;
+                }
+                if (!this.uber.numero || !String(this.uber.numero).trim()) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Informe o número do endereço para o envio por Uber.' });
+                    return false;
+                }
+            }
+
+            if (this.entrega_retirada === 'retirada') {
+                if (!this.retirada.bairro) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Selecione o bairro da retirada.' });
+                    return false;
+                }
+            }
+
+            if (this.entrega_retirada === 'entrega') {
+                if (!this.entrega.entregador_id) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Selecione o entregador responsável.' });
+                    return false;
+                }
+            }
+
+            return true;
+        },
+
+        async inativarPedido() {
+            if (!this.isEditing || !this.pedidoId || this.salvando) return;
+
+            const result = await Swal.fire({
+                title: 'Inativar pedido?',
+                text: `Deseja inativar o pedido #${this.pedidoId}? Ele não aparecerá mais nas listagens de pedidos, produção, entregas e retiradas.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sim, inativar',
+                cancelButtonText: 'Cancelar'
+            });
+
+            if (!result.isConfirmed) return;
+
+            this.salvando = true;
+            try {
+                const response = await axios.post(`/vendas/pedidos/${this.pedidoId}/inativar`);
+                const msgSucesso = response.data?.message || 'Pedido inativado com sucesso!';
+                const redirectUrl = response.data?.redirect || '/vendas/pedidos';
+
+                try {
+                    sessionStorage.setItem('toast_success', msgSucesso);
+                } catch (e) {
+                    // Ignora erro caso sessionStorage esteja indisponível
+                }
+
+                window.location.assign(redirectUrl);
+            } catch (error) {
+                this.salvando = false;
+                window.Toast?.fire({
+                    icon: 'error',
+                    title: 'Erro ao inativar pedido.',
+                    text: error.response?.data?.message || error.message
+                });
             }
         },
 
@@ -429,7 +646,7 @@ export default {
             );
 
             if (!temClienteValido) {
-                window.Toast?.fire({ icon: 'warning', title: 'Cliente não identificado.' });
+                window.Toast?.fire({ icon: 'warning', title: 'Cliente não identificado. Cadastre um cliente antes de salvar o pedido.' });
                 return;
             }
 
@@ -438,9 +655,37 @@ export default {
                 return;
             }
 
-            let valorAntecipado = this.valor_antecipado;
-            if (typeof valorAntecipado === 'string') {
-                valorAntecipado = parseFloat(valorAntecipado.replace(/\./g, '').replace(',', '.')) || 0;
+            if (!this.validarEntregaRetirada()) {
+                return;
+            }
+
+            let valorAntecipado = this.parseMoeda(this.valor_antecipado);
+            const valorTotal = Number(this.valor_total_pedido) || 0;
+
+            if (valorAntecipado > valorTotal + 0.001) {
+                const diferenca = Number((valorAntecipado - valorTotal).toFixed(2));
+                const decisao = await Swal.fire({
+                    title: 'Valor antecipado maior que o total',
+                    text: `O valor antecipado (R$ ${this.formatarMoeda(valorAntecipado)}) é maior que o total do pedido (R$ ${this.formatarMoeda(valorTotal)}) — diferença de R$ ${this.formatarMoeda(diferenca)}. Como deseja salvar?`,
+                    icon: 'warning',
+                    showDenyButton: true,
+                    showCancelButton: true,
+                    confirmButtonColor: '#198754',
+                    denyButtonColor: '#0d6efd',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: `Ajustar antecipado para R$ ${this.formatarMoeda(valorTotal)}`,
+                    denyButtonText: `Manter R$ ${this.formatarMoeda(valorAntecipado)} (estorno/crédito)`,
+                    cancelButtonText: 'Cancelar'
+                });
+
+                if (decisao.isDismissed) {
+                    return;
+                }
+
+                if (decisao.isConfirmed) {
+                    valorAntecipado = valorTotal;
+                    this.valor_antecipado = this.formatarMoeda(valorTotal);
+                }
             }
 
             this.salvando = true;
@@ -450,6 +695,7 @@ export default {
                     pedidoId: this.pedidoId || null,
                     cliente: this.cliente,
                     pedido: this.itens_pedido,
+                    tipo_entrega_retirada: this.entrega_retirada,
                     entrega_retirada: this.retirada_entrega(),
                     valor_antecipado: valorAntecipado,
                     valor_total: this.valor_total_pedido
@@ -477,10 +723,12 @@ export default {
 
             } catch (error) {
                 this.salvando = false;
+                const erros = error.response?.data?.errors;
+                const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
                 window.Toast?.fire({
                     icon: 'error',
                     title: this.isEditing ? 'Erro ao atualizar pedido.' : 'Erro ao criar pedido.',
-                    text: error.response?.data?.message || error.message
+                    text: primeiroErro || error.response?.data?.message || error.message
                 });
             }
         }

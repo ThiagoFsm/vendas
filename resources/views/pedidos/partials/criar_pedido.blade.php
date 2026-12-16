@@ -4,15 +4,27 @@
             <h3 class="fw-bold mb-0">@{{ isEditing ? ('Editar Pedido #' + pedidoId) : 'Novo Pedido' }}</h3>
             <p class="text-muted small">@{{ isEditing ? 'Altere os dados do pedido' : 'Preencha os dados para registrar um novo pedido' }}</p>
         </div>
-        <a href="/vendas/pedidos" class="btn btn-outline-secondary px-4 text-black" style="border-radius: 8px;">
-            <i class="bi bi-arrow-left"></i> Voltar
-        </a>
+        <div class="d-flex align-items-center gap-2">
+            <button
+                v-if="isEditing && pedidoAtivo"
+                type="button"
+                @click.prevent="inativarPedido"
+                :disabled="salvando"
+                class="btn btn-outline-danger px-4"
+                style="border-radius: 8px;"
+            >
+                <i class="bi bi-slash-circle"></i> Inativar pedido
+            </button>
+            <a href="/vendas/pedidos" class="btn btn-outline-secondary px-4 text-black" style="border-radius: 8px;">
+                <i class="bi bi-arrow-left"></i> Voltar
+            </a>
+        </div>
     </div>
 
     <div class="card border-10 shadow-sm" style="border-radius: 8px;">
         <div class="card-body p-4">
             <form @submit.prevent novalidate>
-                <div class="row g-4">Sabor
+                <div class="row g-4">
                     <div class="col-md-6 text-center">
                         <h5 class="fw-bold mb-2" style="color: #495057;">Cliente</h5>
                         <input type="text" id="cliente_id" name="cliente_id" class="form-control border-2 bg-light mt-1"
@@ -154,10 +166,10 @@
                     <div class="p-3 bg-light" style="border-radius: 8px; border-left: 5px solid #212529;">
                         <span class="text-muted small d-block">Total do Pedido</span>
                         <strong class="fs-4 text-dark">
-                            {{"R$"}}@{{ valor_total_itens }}{{",00"}} + {{"R$"}}@{{ uber.valor_uber || '0,00' }}{{" (Uber)"}} =
+                            R$ @{{ formatarMoeda(valor_total_itens) }} + R$ @{{ formatarMoeda(entrega_retirada === 'uber' ? uber.valor_uber : 0) }} (Uber) =
                         </strong>
                         <strong class="fs-4 text-dark">
-                            {{"R$"}}@{{ valor_total_pedido }}
+                            R$ @{{ formatarMoeda(valor_total_pedido) }}
                         </strong>
                     </div>
                     <div class="d-flex gap-2">
@@ -166,7 +178,7 @@
                                 style="border-radius: 8px;">
                             <i class="bi bi-x-circle"></i> Cancelar
                         </button>
-                        <button type="reset" class="btn btn-outline-secondary px-4 text-black"
+                        <button v-if="!isEditing" @click.prevent="limparFormulario" type="button" :disabled="salvando" class="btn btn-outline-secondary px-4 text-black"
                                 style="border-radius: 8px;">Limpar
                         </button>
                         <button @click.prevent="salvarPedido" type="button" :disabled="salvando" class="btn btn-dark px-3 py-2 fw-bold"

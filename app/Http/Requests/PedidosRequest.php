@@ -19,73 +19,181 @@ class PedidosRequest extends FormRequest
             ]);
         }
 
-        if ($this->has('valor_antecipado') && is_string($this->valor_antecipado) && trim($this->valor_antecipado) !== '') {
+        if (!$this->filled('pedidoId') && !$this->has('cliente') && session()->has('cliente_pendente_pedido')) {
             $this->merge([
-                'valor_antecipado' => (float) str_replace(',', '.', str_replace('.', '', $this->valor_antecipado)),
+                'cliente' => session('cliente_pendente_pedido'),
             ]);
+        }
+
+        if ($this->has('valor_antecipado')) {
+            $valorAntecipado = $this->normalizarValorMonetario($this->input('valor_antecipado'));
+            $this->merge([
+                'valor_antecipado' => $valorAntecipado ?? 0.0,
+            ]);
+        }
+
+        if ($this->has('valor_total')) {
+            $valorTotal = $this->normalizarValorMonetario($this->input('valor_total'));
+            if ($valorTotal !== null) {
+                $this->merge([
+                    'valor_total' => $valorTotal,
+                ]);
+            }
+        }
+
+        $entregaRetirada = $this->input('entrega_retirada');
+        if (is_array($entregaRetirada)) {
+            foreach (['data', 'periodo', 'horas', 'bairro', 'bairro_id', 'rua', 'numero', 'entregador_id'] as $campo) {
+                if (array_key_exists($campo, $entregaRetirada) && $entregaRetirada[$campo] === '') {
+                    $entregaRetirada[$campo] = null;
+                }
+            }
+
+            if (array_key_exists('valor_uber', $entregaRetirada)) {
+                $entregaRetirada['valor_uber'] = $this->normalizarValorMonetario($entregaRetirada['valor_uber']);
+            }
+
+            $this->merge([
+                'entrega_retirada' => $entregaRetirada,
+            ]);
+
+            if (!$this->filled('tipo_entrega_retirada')) {
+                $tipoInferido = $this->inferirTipoEntregaRetirada($entregaRetirada);
+                if ($tipoInferido !== null) {
+                    $this->merge([
+                        'tipo_entrega_retirada' => $tipoInferido,
+                    ]);
+                }
+            }
         }
     }
 
     public function rules(): array
     {
         return [
-            'pedidoId'                              => 'sometimes|nullable|exists:pedidos,id',
-            'cliente'                               => 'sometimes|array',
-                'cliente.id'                        => 'sometimes|nullable|integer|exists:clientes,id',
-                'cliente.nome'                      => 'required_without:cliente.id|nullable|string|max:255',
-                'cliente.vendedor_id'               => 'required_without:cliente.id|nullable|integer|exists:vendedores,id',
-            'pedido'                                => 'sometimes|array',
-                'pedido.*.produto_id'               => 'integer|exists:produtos,id',
-                'pedido.*.produto'                  => 'string|exists:tipo_produtos,descricao',
-                'pedido.*.sabor'                    => 'string|exists:sabores,descricao',
-                'pedido.*.tamanho'                  => 'string|exists:tamanhos,descricao',
-                'pedido.*.quantidade'               => 'numeric|min:1',
-                'pedido.*.valor'                    => 'numeric',
-            'entrega_retirada'                      => 'sometimes|nullable|array',
-                'entrega_retirada.data'             => 'sometimes|nullable|date',
-                'entrega_retirada.periodo'          => 'sometimes|nullable|string',
-                'entrega_retirada.horas'            => 'sometimes|nullable|string',
-                'entrega_retirada.realizada'        => 'sometimes|nullable|boolean',
+            'pedidoId' => 'sometimes|nullable|integer|exists:pedidos,id',
+
+            'cliente' => 'required_without:pedidoId|array',
+            'cliente.id' => 'sometimes|nullable|integer|exists:clientes,id',
+            'cliente.nome' => 'required_without_all:pedidoId,cliente.id|nullable|string|max:255',
+            'cliente.vendedor_id' => 'required_without_all:pedidoId,cliente.id|nullable|integer|exists:vendedores,id',
+
+            'pedido' => 'required|array|min:1',
+            'pedido.*.produto_id' => 'required|integer|exists:produtos,id',
+            'pedido.*.produto' => 'sometimes|nullable|string',
+            'pedido.*.sabor' => 'sometimes|nullable|string',
+            'pedido.*.tamanho' => 'sometimes|nullable|string',
+            'pedido.*.quantidade' => 'required|integer|min:1',
+            'pedido.*.valor' => 'sometimes|numeric|min:0',
+            'pedido.*.produzido' => 'sometimes|boolean',
+            'pedido.*.pronta_entrega' => 'sometimes|boolean',
+
+            'tipo_entrega_retirada' => 'required|in:uber,retirada,entrega',
+            'entrega_retirada' => 'required|array',
+            'entrega_retirada.data' => 'sometimes|nullable|date',
+            'entrega_retirada.periodo' => 'sometimes|nullable|string|in:Manhã,Tarde,Noite',
+            'entrega_retirada.horas' => 'sometimes|nullable|date_format:H:i',
+            'entrega_retirada.realizada' => 'sometimes|nullable|boolean',
+
             // retirada
-                'entrega_retirada.bairro'           => 'sometimes|nullable|string',
+            'entrega_retirada.bairro' => 'required_if:tipo_entrega_retirada,retirada|nullable|string|in:Jacy,Tiradentes',
+
             // uber
-                'entrega_retirada.bairro_id'        => 'sometimes|nullable|integer|exists:bairros,id',
-                'entrega_retirada.rua'              => 'sometimes|nullable|string',
-                'entrega_retirada.numero'           => 'sometimes|nullable|string',
-                'entrega_retirada.valor_uber'       => 'sometimes|nullable',
+            'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber|nullable|integer|exists:bairros,id',
+            'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:255',
+            'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:50',
+            'entrega_retirada.valor_uber' => 'sometimes|nullable|numeric|min:0',
+
             // entrega
-                'entrega_retirada.entregador_id'    => 'sometimes|nullable|integer|exists:vendedores,id',
-            'valor_antecipado'                      => 'sometimes|nullable|numeric',
-            'valor_total'                           => 'sometimes|numeric',
+            'entrega_retirada.entregador_id' => 'required_if:tipo_entrega_retirada,entrega|nullable|integer|exists:vendedores,id',
+
+            'valor_antecipado' => 'sometimes|nullable|numeric|min:0',
+            'valor_total' => 'sometimes|numeric|min:0',
         ];
     }
 
     public function messages(): array
     {
         return [
-            // Identificador geral
-            'pedidoId.exists'                          => 'O pedido informado não foi encontrado no sistema.',
+            'pedidoId.exists' => 'O pedido informado não foi encontrado no sistema.',
 
-            // Cliente
-            'cliente.id.exists'                         => 'O cliente informado não foi encontrado.',
-            'cliente.vendedor_id.exists'                => 'O vendedor associado ao cliente não foi encontrado.',
+            'cliente.required_without' => 'É obrigatório informar um cliente para o pedido.',
+            'cliente.id.exists' => 'O cliente informado não foi encontrado.',
+            'cliente.nome.required_without_all' => 'O nome do cliente é obrigatório.',
+            'cliente.vendedor_id.required_without_all' => 'O vendedor associado ao cliente é obrigatório.',
+            'cliente.vendedor_id.exists' => 'O vendedor associado ao cliente não foi encontrado.',
 
-            // Itens do Pedido
-            'pedido.*.produto_id.exists'                => 'O produto informado não existe no catálogo.',
-            'pedido.*.produto.nome.exists'              => 'O tipo de produto informado não existe no catálogo.',
-            'pedido.*.sabor.exists'                     => 'O sabor selecionado não existe.',
-            'pedido.*.tamanho.exists'                   => 'O tamanho selecionado não existe.',
-            'pedido.*.quantidade.min'                   => 'A quantidade informada deve ser pelo menos 1.',
+            'pedido.required' => 'Adicione pelo menos um item ao pedido.',
+            'pedido.min' => 'Adicione pelo menos um item ao pedido.',
+            'pedido.*.produto_id.required' => 'O produto do item é obrigatório.',
+            'pedido.*.produto_id.exists' => 'O produto informado não existe no catálogo.',
+            'pedido.*.quantidade.required' => 'A quantidade do item é obrigatória.',
+            'pedido.*.quantidade.integer' => 'A quantidade deve ser um número inteiro.',
+            'pedido.*.quantidade.min' => 'A quantidade informada deve ser pelo menos 1.',
 
-            // Entrega / Retirada
-            'entrega_retirada.data.required'            => 'A data de entrega ou retirada é obrigatória.',
-            'entrega_retirada.periodo.required'         => 'O período (Manhã/Tarde/Noite) é obrigatório.',
+            'tipo_entrega_retirada.required' => 'Selecione a modalidade de entrega ou retirada (Uber, Retirada ou Entrega).',
+            'tipo_entrega_retirada.in' => 'A modalidade de entrega ou retirada selecionada é inválida.',
+            'entrega_retirada.required' => 'Informe os dados de entrega ou retirada.',
+            'entrega_retirada.data.date' => 'A data informada é inválida.',
+            'entrega_retirada.periodo.in' => 'O período deve ser Manhã, Tarde ou Noite.',
+            'entrega_retirada.horas.date_format' => 'O horário informado deve estar no formato HH:MM.',
 
-            // Retirada / Uber / Entrega
-            'entrega_retirada.bairro_id.exists'         => 'O bairro informado não foi encontrado.',
-            'entrega_retirada.numero'                   => 'O número do endereço deve ser informado.',
-            'entrega_retirada.valor_uber'               => 'O valor do Uber deve ser informado.',
-            'entrega_retirada.entregador_id'            => 'O entregador deve ser informado.',
+            'entrega_retirada.bairro.required_if' => 'Selecione o bairro da retirada.',
+            'entrega_retirada.bairro.in' => 'O local da retirada deve ser Jacy ou Tiradentes.',
+            'entrega_retirada.bairro_id.required_if' => 'Selecione o bairro para o envio por Uber.',
+            'entrega_retirada.bairro_id.exists' => 'O bairro informado não foi encontrado.',
+            'entrega_retirada.rua.required_if' => 'Informe a rua para o envio por Uber.',
+            'entrega_retirada.numero.required_if' => 'Informe o número do endereço para o envio por Uber.',
+            'entrega_retirada.valor_uber.numeric' => 'O valor do Uber deve ser numérico.',
+            'entrega_retirada.valor_uber.min' => 'O valor do Uber não pode ser negativo.',
+            'entrega_retirada.entregador_id.required_if' => 'Selecione o entregador responsável.',
+            'entrega_retirada.entregador_id.exists' => 'O entregador informado não foi encontrado.',
+
+            'valor_antecipado.numeric' => 'O valor antecipado deve ser numérico.',
+            'valor_antecipado.min' => 'O valor antecipado não pode ser negativo.',
         ];
+    }
+
+    private function normalizarValorMonetario(mixed $valor): ?float
+    {
+        if (is_int($valor) || is_float($valor)) {
+            return (float) $valor;
+        }
+
+        if (!is_string($valor)) {
+            return null;
+        }
+
+        $limpo = trim(str_replace(['R$', ' '], '', $valor));
+        if ($limpo === '') {
+            return null;
+        }
+
+        if (str_contains($limpo, ',')) {
+            $limpo = str_replace('.', '', $limpo);
+            $limpo = str_replace(',', '.', $limpo);
+        }
+
+        return is_numeric($limpo) ? (float) $limpo : null;
+    }
+
+    /**
+     * @param array<string, mixed> $dados
+     */
+    private function inferirTipoEntregaRetirada(array $dados): ?string
+    {
+        if (!empty($dados['entregador_id'])) {
+            return 'entrega';
+        }
+
+        if (!empty($dados['bairro_id']) || !empty($dados['rua']) || !empty($dados['numero']) || isset($dados['valor_uber'])) {
+            return 'uber';
+        }
+
+        if (!empty($dados['bairro'])) {
+            return 'retirada';
+        }
+
+        return null;
     }
 }

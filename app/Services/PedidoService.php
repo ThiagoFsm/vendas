@@ -6,30 +6,33 @@ use App\Models\Bairro;
 use App\Models\Cliente;
 use App\Models\Entrega;
 use App\Models\Pedido;
-use App\Models\Retirada;
+use App\Models\PedidoProduto;
 use App\Models\Produto;
-use App\Models\Sabor;
-use App\Models\Tamanho;
-use App\Models\TipoProduto;
+use App\Models\Retirada;
 use App\Models\Vendedor;
-use Exception;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Throwable;
 
 class PedidoService
 {
+    public function __construct(
+        private readonly ProntaEntregaService $prontaEntregaService
+    ) {
+    }
     /**
      * @return Collection<int, Pedido>
      */
     public function gerenciarDadosListagem(): Collection
     {
-        $pedidos = Pedido::with([
-            'cliente.vendedor',
-            'entrega_retirada',
-            'produtos',
-        ])->get();
+        $pedidos = Pedido::where('ativo', true)
+            ->with([
+                'cliente.vendedor',
+                'entrega_retirada',
+                'produtos',
+            ])
+            ->get();
 
         foreach ($pedidos as $pedido) {
             if (!$pedido->produzido && $pedido->produtos->isNotEmpty()) {
@@ -79,6 +82,10 @@ class PedidoService
         return $pedido;
     }
 
+    /**
+     * @param int|string|null $idCliente
+     * @return array<string, mixed>
+     */
     public function gerenciarDependencias($idCliente = null): array
     {
         $produtosAtivos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
@@ -113,62 +120,54 @@ class PedidoService
             ->values();
         $dependencias['vendedores'] = Vendedor::all();
         $dependencias['bairros'] = Bairro::all();
+        $dependencias['prontaEntregaDisponivel'] = $this->prontaEntregaService->mapaDisponivelPorProduto();
 
         return $dependencias;
     }
 
     /**
-     * @param $dados
-     * @return Entrega|Retirada|null
+     * @param array<string, mixed>|null $dados
      */
-    public function gerenciarEntregaRetirada($dados): Entrega|Retirada|null
-    {// refatorar
-        if (is_null($dados) || empty($dados)) return null;
-
-        $dados['realizada'] = false;
-        if (array_key_exists('horas', $dados) && empty($dados['horas'])) {
-            $dados['horas'] = null;
+    public function gerenciarEntregaRetirada(?array $dados, ?string $tipo = null, bool $realizada = false): Entrega|Retirada|null
+    {
+        if (empty($dados)) {
+            return null;
         }
 
-        // Uber: possui valor_uber ou bairro_id com rua/numero
-        if (!empty($dados['valor_uber']) || (!empty($dados['bairro_id']) && !empty($dados['rua']))) {
-            if (isset($dados['valor_uber']) && is_string($dados['valor_uber'])) {
-                $dados['valor_uber'] = (float) str_replace(',', '.', str_replace('.', '', $dados['valor_uber']));
-            }
-            return Entrega::create($dados);
+        $modalidade = $this->resolverModalidadeEntregaRetirada($dados, $tipo);
+        if ($modalidade === null) {
+            return null;
         }
 
-        // Entrega: possui entregador_id
-        if (!empty($dados['entregador_id'])) {
-            return Entrega::create($dados);
+        $atributos = $this->montarAtributosEntregaRetirada($dados, $modalidade, $realizada);
+
+        if ($modalidade === 'retirada') {
+            return Retirada::create($atributos);
         }
 
-        // Retirada: possui bairro ou data de retirada
-        if (!empty($dados['bairro']) || !empty($dados['data'])) {
-            return Retirada::create($dados);
-        }
-
-        return null;
+        return Entrega::create($atributos);
     }
 
     /**
-     * @param $dados
-     * @return array|null
+     * @param array<string, mixed>|null $dados
+     * @return array<string, mixed>|null
      */
     public function prepararPedidoSalvar($dados): ?array
     {
-        if (is_null($dados)) return null;
+        if (is_null($dados)) {
+            return null;
+        }
+
+        $itens = is_array($dados['pedido'] ?? null) ? $dados['pedido'] : [];
+        $dadosEntregaRetirada = is_array($dados['entrega_retirada'] ?? null) ? $dados['entrega_retirada'] : [];
+        $tipoEntregaRetirada = is_string($dados['tipo_entrega_retirada'] ?? null) ? $dados['tipo_entrega_retirada'] : null;
 
         $pedido = [];
         $pedido['cliente_id'] = $dados['cliente']['id'] ?? $dados['cliente_id'] ?? null;
-        $pedido['quantidade_itens'] = array_sum(array_column($dados['pedido'] ?? [], 'quantidade'));
-        $pedido['valor_total'] = $dados['valor_total'] ?? 0;
-        $valorAntecipado = $dados['valor_antecipado'] ?? 0;
-        if (is_string($valorAntecipado)) {
-            $valorAntecipado = (float) str_replace(',', '.', str_replace('.', '', $valorAntecipado));
-        }
-        $pedido['valor_antecipado'] = (float) $valorAntecipado;
-        $pedido['valor_restante'] = (float) $pedido['valor_total'] - (float) $pedido['valor_antecipado'];
+        $pedido['quantidade_itens'] = array_sum(array_column($itens, 'quantidade'));
+        $pedido['valor_total'] = $this->calcularValorTotalPedido($itens, $dadosEntregaRetirada, $tipoEntregaRetirada);
+        $pedido['valor_antecipado'] = round($this->normalizarValorMonetario($dados['valor_antecipado'] ?? 0), 2);
+        $pedido['valor_restante'] = round((float) $pedido['valor_total'] - (float) $pedido['valor_antecipado'], 2);
 
         if ($pedido['valor_restante'] <= 0.00) {
             $pedido['pago'] = true;
@@ -181,70 +180,169 @@ class PedidoService
     }
 
     /**
-     * @param $pedidoPreparado
-     * @param $entrega_retirada
-     * @param $produtos
+     * Calcula o valor total do pedido no backend: soma dos produtos (valor_produto * quantidade)
+     * acrescida do valor do Uber apenas quando a modalidade for "uber".
+     *
+     * @param array<int, array<string, mixed>> $itens
+     * @param array<string, mixed> $dadosEntregaRetirada
+     */
+    private function calcularValorTotalPedido(array $itens, array $dadosEntregaRetirada, ?string $tipoEntregaRetirada): float
+    {
+        $produtoIds = array_values(array_unique(array_filter(
+            array_map(static fn (array $item): int => (int) ($item['produto_id'] ?? 0), $itens),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        $valoresProdutos = empty($produtoIds)
+            ? collect()
+            : Produto::whereIn('id', $produtoIds)->pluck('valor_produto', 'id');
+
+        $totalProdutos = 0.0;
+        foreach ($itens as $item) {
+            $produtoId = (int) ($item['produto_id'] ?? 0);
+            $quantidade = (int) ($item['quantidade'] ?? 0);
+            $valorUnitario = (float) ($valoresProdutos->get($produtoId) ?? 0.0);
+
+            $totalProdutos += $valorUnitario * $quantidade;
+        }
+
+        $modalidade = $this->resolverModalidadeEntregaRetirada($dadosEntregaRetirada, $tipoEntregaRetirada);
+        $valorUber = $modalidade === 'uber'
+            ? $this->normalizarValorMonetario($dadosEntregaRetirada['valor_uber'] ?? 0)
+            : 0.0;
+
+        return round($totalProdutos + $valorUber, 2);
+    }
+
+    /**
+     * @param array<string, mixed> $pedidoPreparado
+     * @param array<string, mixed>|null $dadosEntregaRetirada
+     * @param string|null $tipoEntregaRetirada
+     * @param array<int, array{produto_id: int, quantidade: int, produzido: bool|null, pronta_entrega: bool}> $produtos
      * @param array<string, mixed>|null $dadosCliente
      * @return Pedido
      * @throws Throwable
      */
-    public function salvarPedido($pedidoPreparado, $entrega_retirada, $produtos, ?array $dadosCliente = null): Pedido
-    {
-        return DB::transaction(function () use ($pedidoPreparado, $entrega_retirada, $produtos, $dadosCliente) {
+    public function salvarPedido(
+        array $pedidoPreparado,
+        ?array $dadosEntregaRetirada,
+        ?string $tipoEntregaRetirada,
+        array $produtos,
+        ?array $dadosCliente = null
+    ): Pedido {
+        return DB::transaction(function () use ($pedidoPreparado, $dadosEntregaRetirada, $tipoEntregaRetirada, $produtos, $dadosCliente) {
             if (empty($pedidoPreparado['cliente_id']) && !empty($dadosCliente)) {
+                $nome = trim((string) ($dadosCliente['nome'] ?? ''));
+                $vendedorId = (int) ($dadosCliente['vendedor_id'] ?? 0);
+
+                if ($nome === '' || $vendedorId <= 0) {
+                    throw new InvalidArgumentException('É obrigatório informar um cliente válido para criar o pedido.');
+                }
+
                 $cliente = Cliente::create([
-                    'nome' => trim((string) ($dadosCliente['nome'] ?? '')),
-                    'vendedor_id' => (int) ($dadosCliente['vendedor_id'] ?? 0),
+                    'nome' => $nome,
+                    'vendedor_id' => $vendedorId,
                 ]);
                 $pedidoPreparado['cliente_id'] = $cliente->id;
             }
 
-            $pedido = new Pedido($pedidoPreparado);
-            if ($entrega_retirada) {
-                $pedido->entrega_retirada()->associate($entrega_retirada);
+            if (empty($pedidoPreparado['cliente_id'])) {
+                throw new InvalidArgumentException('É obrigatório informar um cliente válido para criar o pedido.');
             }
+
+            $entregaRetirada = $this->gerenciarEntregaRetirada($dadosEntregaRetirada, $tipoEntregaRetirada, false);
+            if (!$entregaRetirada) {
+                throw new InvalidArgumentException('Informe os dados de entrega ou retirada.');
+            }
+
+            $pedido = new Pedido($pedidoPreparado);
+            $pedido->entrega_retirada()->associate($entregaRetirada);
             $pedido->save();
+
             if (!empty($produtos)) {
-                $pedido->produtos()->sync($produtos);
-                $todosProduzidos = collect($produtos)->every(function ($p) {
-                    return !empty($p['produzido']);
-                });
+                $consumoProntaEntrega = [];
+                $itensPersistir = [];
+
+                foreach ($produtos as $item) {
+                    $ehProntaEntrega = $item['pronta_entrega'];
+                    $produzido = $ehProntaEntrega ? true : (bool) ($item['produzido'] ?? false);
+
+                    if ($ehProntaEntrega) {
+                        $pid = $item['produto_id'];
+                        $consumoProntaEntrega[$pid] = ($consumoProntaEntrega[$pid] ?? 0) + $item['quantidade'];
+                    }
+
+                    $itensPersistir[] = [
+                        'pedido_id' => $pedido->id,
+                        'produto_id' => $item['produto_id'],
+                        'quantidade' => $item['quantidade'],
+                        'produzido' => $produzido,
+                        'pronta_entrega' => $ehProntaEntrega,
+                    ];
+                }
+
+                foreach ($consumoProntaEntrega as $produtoId => $qtdConsumir) {
+                    $this->prontaEntregaService->consumir($produtoId, $qtdConsumir);
+                }
+
+                foreach ($itensPersistir as $linha) {
+                    PedidoProduto::create($linha);
+                }
+
+                $todosProduzidos = collect($itensPersistir)->every(static fn (array $p): bool => $p['produzido']);
                 if ($todosProduzidos) {
                     $pedido->produzido = true;
                     $pedido->save();
                 }
             }
+
             return $pedido;
         });
     }
 
     /**
-     * @param $dadosPedido
-     * @return array
+     * @param array<int, array<string, mixed>>|null $dadosPedido
+     * @return array<int, array{produto_id: int, quantidade: int, produzido: bool|null, pronta_entrega: bool}>
      */
     public function prepararProdutosSalvar($dadosPedido): array
     {
-        if (is_null($dadosPedido)) return [];
+        if (is_null($dadosPedido)) {
+            return [];
+        }
 
-        return collect($dadosPedido)->mapWithKeys(function($produto) {
-            return [
-                $produto['produto_id'] => [
-                    'quantidade' => (int) $produto['quantidade'],
-                    'produzido' => !empty($produto['produzido'])
-                ]
+        $itens = [];
+        foreach ($dadosPedido as $produto) {
+            $ehProntaEntrega = !empty($produto['pronta_entrega']);
+            $produzido = $ehProntaEntrega
+                ? true
+                : (array_key_exists('produzido', $produto) ? !empty($produto['produzido']) : null);
+
+            $itens[] = [
+                'produto_id' => (int) $produto['produto_id'],
+                'quantidade' => (int) $produto['quantidade'],
+                'produzido' => $produzido,
+                'pronta_entrega' => $ehProntaEntrega,
             ];
-        })->toArray();
+        }
+
+        return $itens;
     }
 
     /**
-     * @param $pedidoId
+     * @param int|string|null $pedidoId
      * @return Pedido|null
      */
-    public function atualizarPagamentoPedido($pedidoId): Pedido|null
+    public function atualizarPagamentoPedido($pedidoId): ?Pedido
     {
-        if (is_null($pedidoId)) return null;
+        if (is_null($pedidoId)) {
+            return null;
+        }
 
         $pedido = Pedido::find($pedidoId);
+        if (!$pedido) {
+            return null;
+        }
+
         $pedido->valor_restante = 0.0;
         $pedido->pago = true;
         $pedido->save();
@@ -253,35 +351,120 @@ class PedidoService
     }
 
     /**
-     * @param $pedidoId
-     * @param $pedidoPreparado
-     * @param $dadosEntregaRetirada
-     * @param $produtos
+     * @param int|string $pedidoId
+     * @param array<string, mixed> $pedidoPreparado
+     * @param array<string, mixed>|null $dadosEntregaRetirada
+     * @param string|null $tipoEntregaRetirada
+     * @param array<int, array{produto_id: int, quantidade: int, produzido: bool|null, pronta_entrega: bool}> $produtos
      * @return Pedido
      * @throws Throwable
      */
-    public function atualizarPedido($pedidoId, $pedidoPreparado, $dadosEntregaRetirada, $produtos): Pedido
-    {
-        return DB::transaction(function () use ($pedidoId, $pedidoPreparado, $dadosEntregaRetirada, $produtos) {
+    public function atualizarPedido(
+        $pedidoId,
+        array $pedidoPreparado,
+        ?array $dadosEntregaRetirada,
+        ?string $tipoEntregaRetirada,
+        array $produtos
+    ): Pedido {
+        return DB::transaction(function () use ($pedidoId, $pedidoPreparado, $dadosEntregaRetirada, $tipoEntregaRetirada, $produtos) {
             $pedido = Pedido::with('entrega_retirada')->findOrFail($pedidoId);
-            $pedido->update($pedidoPreparado);
-            $pedido->produtos()->sync($produtos);
 
-            if (!empty($produtos)) {
-                $todosProduzidos = collect($produtos)->every(function ($p) {
-                    return !empty($p['produzido']);
-                });
+            if (empty($pedido->cliente_id)) {
+                throw new InvalidArgumentException('Não é possível editar um pedido sem cliente vinculado.');
+            }
+
+            // Não permite alterar o cliente do pedido na edição
+            unset($pedidoPreparado['cliente_id']);
+
+            $itensAtuais = PedidoProduto::where('pedido_id', $pedido->id)->get();
+
+            $oldProntaEntrega = [];
+            $oldProduzidoNormal = [];
+            $temProduzidoNormalAtual = [];
+
+            foreach ($itensAtuais as $atual) {
+                $pid = (int) $atual->produto_id;
+                $qtd = (int) $atual->quantidade;
+
+                if ($atual->pronta_entrega) {
+                    $oldProntaEntrega[$pid] = ($oldProntaEntrega[$pid] ?? 0) + $qtd;
+                } elseif ($atual->produzido) {
+                    $oldProduzidoNormal[$pid] = ($oldProduzidoNormal[$pid] ?? 0) + $qtd;
+                    $temProduzidoNormalAtual[$pid] = true;
+                }
+            }
+
+            $itensPersistir = [];
+            $newProntaEntrega = [];
+            $newProduzidoNormal = [];
+
+            foreach ($produtos as $item) {
+                $pid = $item['produto_id'];
+                $qtd = $item['quantidade'];
+                $ehProntaEntrega = $item['pronta_entrega'];
+
+                if ($ehProntaEntrega) {
+                    $produzido = true;
+                    $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
+                } else {
+                    $produzido = $item['produzido'] !== null
+                        ? $item['produzido']
+                        : ($temProduzidoNormalAtual[$pid] ?? false);
+
+                    if ($produzido) {
+                        $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtd;
+                    }
+                }
+
+                $itensPersistir[] = [
+                    'pedido_id' => $pedido->id,
+                    'produto_id' => $pid,
+                    'quantidade' => $qtd,
+                    'produzido' => $produzido,
+                    'pronta_entrega' => $ehProntaEntrega,
+                ];
+            }
+
+            $todosProdutoIds = array_unique(array_merge(
+                array_keys($oldProntaEntrega),
+                array_keys($newProntaEntrega),
+                array_keys($oldProduzidoNormal),
+                array_keys($newProduzidoNormal)
+            ));
+
+            foreach ($todosProdutoIds as $pid) {
+                $qtdAntigaPE = $oldProntaEntrega[$pid] ?? 0;
+                $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
+
+                if ($qtdNovaPE > $qtdAntigaPE) {
+                    $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
+                } elseif ($qtdAntigaPE > $qtdNovaPE) {
+                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
+                }
+
+                $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
+                $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
+
+                if ($qtdAntigaProd > $qtdNovaProd) {
+                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
+                }
+            }
+
+            $pedido->update($pedidoPreparado);
+
+            PedidoProduto::where('pedido_id', $pedido->id)->delete();
+            foreach ($itensPersistir as $linha) {
+                PedidoProduto::create($linha);
+            }
+
+            if (!empty($itensPersistir)) {
+                $todosProduzidos = collect($itensPersistir)->every(static fn (array $p): bool => $p['produzido']);
                 $pedido->produzido = $todosProduzidos;
                 $pedido->save();
             }
 
-            if ($dadosEntregaRetirada) {
-                $pedido->entrega_retirada?->delete();
-                $novaEntregaRetirada = $this->gerenciarEntregaRetirada($dadosEntregaRetirada);
-                if ($novaEntregaRetirada) {
-                    $pedido->entrega_retirada()->associate($novaEntregaRetirada);
-                    $pedido->save();
-                }
+            if (!empty($dadosEntregaRetirada)) {
+                $this->atualizarEntregaRetiradaExistente($pedido, $dadosEntregaRetirada, $tipoEntregaRetirada);
             }
 
             return $pedido;
@@ -291,19 +474,44 @@ class PedidoService
     public function excluirPedido(Pedido $pedido): bool
     {
         return DB::transaction(function () use ($pedido) {
+            if ($pedido->ativo) {
+                $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedido);
+            }
+
             $pedido->entrega_retirada?->delete();
             $pedido->produtos()->detach();
+
             return (bool) $pedido->delete();
+        });
+    }
+
+    public function inativarPedido(Pedido $pedido): bool
+    {
+        return DB::transaction(function () use ($pedido) {
+            if (!$pedido->ativo) {
+                return false;
+            }
+
+            $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedido);
+            $pedido->ativo = false;
+
+            return $pedido->save();
         });
     }
 
     public function marcarPedidoComoPago(Pedido $pedidoAtualizar): bool
     {
-        if ($pedidoAtualizar->pago) return false;
+        if ($pedidoAtualizar->pago) {
+            return false;
+        }
 
-        $pedidoAtualizar->valor_antecipado += $pedidoAtualizar->valor_restante;
+        $pedidoAtualizar->valor_antecipado = round(
+            (float) ($pedidoAtualizar->valor_antecipado ?? 0) + (float) ($pedidoAtualizar->valor_restante ?? 0),
+            2
+        );
         $pedidoAtualizar->valor_restante = 0.0;
         $pedidoAtualizar->pago = true;
+
         return $pedidoAtualizar->save();
     }
 
@@ -330,12 +538,156 @@ class PedidoService
     {
         $entregaRetirada = $pedido->entrega_retirada;
 
-        if (!$entregaRetirada || $entregaRetirada->realizada) {
+        if (!($entregaRetirada instanceof Entrega || $entregaRetirada instanceof Retirada)) {
+            return false;
+        }
+
+        if ($entregaRetirada->realizada) {
             return false;
         }
 
         $entregaRetirada->realizada = true;
 
         return $entregaRetirada->save();
+    }
+
+    /**
+     * @param array<string, mixed> $dados
+     */
+    private function atualizarEntregaRetiradaExistente(Pedido $pedido, array $dados, ?string $tipo = null): void
+    {
+        $modalidade = $this->resolverModalidadeEntregaRetirada($dados, $tipo);
+        if ($modalidade === null) {
+            return;
+        }
+
+        $atual = $pedido->entrega_retirada;
+        $realizadaAtual = ($atual instanceof Entrega || $atual instanceof Retirada)
+            ? (bool) $atual->realizada
+            : false;
+
+        $atributos = $this->montarAtributosEntregaRetirada($dados, $modalidade, $realizadaAtual);
+
+        if ($modalidade === 'retirada' && $atual instanceof Retirada) {
+            $atual->update($atributos);
+
+            return;
+        }
+
+        if (($modalidade === 'uber' || $modalidade === 'entrega') && $atual instanceof Entrega) {
+            $atual->update($atributos);
+
+            return;
+        }
+
+        $novoRegistro = $modalidade === 'retirada'
+            ? Retirada::create($atributos)
+            : Entrega::create($atributos);
+
+        $pedido->entrega_retirada()->associate($novoRegistro);
+        $pedido->save();
+
+        $atual?->delete();
+    }
+
+    /**
+     * @param array<string, mixed> $dados
+     */
+    private function resolverModalidadeEntregaRetirada(array $dados, ?string $tipo = null): ?string
+    {
+        if (in_array($tipo, ['uber', 'entrega', 'retirada'], true)) {
+            return $tipo;
+        }
+
+        if (!empty($dados['entregador_id'])) {
+            return 'entrega';
+        }
+
+        if (!empty($dados['bairro_id']) || !empty($dados['rua']) || (isset($dados['valor_uber']) && $dados['valor_uber'] !== '')) {
+            return 'uber';
+        }
+
+        if (!empty($dados['bairro'])) {
+            return 'retirada';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $dados
+     * @return array<string, mixed>
+     */
+    private function montarAtributosEntregaRetirada(array $dados, string $modalidade, bool $realizada): array
+    {
+        $data = !empty($dados['data']) ? $dados['data'] : null;
+        $periodo = !empty($dados['periodo']) ? $dados['periodo'] : null;
+        $horas = !empty($dados['horas']) ? $dados['horas'] : null;
+
+        if ($modalidade === 'retirada') {
+            return [
+                'bairro' => trim((string) ($dados['bairro'] ?? '')),
+                'data' => $data,
+                'periodo' => $periodo,
+                'horas' => $horas,
+                'realizada' => $realizada,
+            ];
+        }
+
+        if ($modalidade === 'uber') {
+            $valorUber = isset($dados['valor_uber']) && $dados['valor_uber'] !== ''
+                ? round($this->normalizarValorMonetario($dados['valor_uber']), 2)
+                : null;
+            if ($valorUber !== null && $valorUber <= 0.0) {
+                $valorUber = null;
+            }
+
+            return [
+                'bairro_id' => !empty($dados['bairro_id']) ? (int) $dados['bairro_id'] : null,
+                'rua' => !empty($dados['rua']) ? trim((string) $dados['rua']) : null,
+                'numero' => !empty($dados['numero']) ? trim((string) $dados['numero']) : null,
+                'valor_uber' => $valorUber,
+                'entregador_id' => null,
+                'data' => $data,
+                'periodo' => $periodo,
+                'horas' => $horas,
+                'realizada' => $realizada,
+            ];
+        }
+
+        return [
+            'entregador_id' => !empty($dados['entregador_id']) ? (int) $dados['entregador_id'] : null,
+            'bairro_id' => null,
+            'rua' => null,
+            'numero' => null,
+            'valor_uber' => null,
+            'data' => $data,
+            'periodo' => $periodo,
+            'horas' => $horas,
+            'realizada' => $realizada,
+        ];
+    }
+
+    private function normalizarValorMonetario(mixed $valor): float
+    {
+        if (is_int($valor) || is_float($valor)) {
+            return (float) $valor;
+        }
+
+        if (!is_string($valor)) {
+            return 0.0;
+        }
+
+        $limpo = trim(str_replace(['R$', ' '], '', $valor));
+        if ($limpo === '') {
+            return 0.0;
+        }
+
+        if (str_contains($limpo, ',')) {
+            $limpo = str_replace('.', '', $limpo);
+            $limpo = str_replace(',', '.', $limpo);
+        }
+
+        return is_numeric($limpo) ? (float) $limpo : 0.0;
     }
 }

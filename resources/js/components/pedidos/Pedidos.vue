@@ -11,7 +11,7 @@
                 filtroProducao: '',
                 carregando: false,
                 modal: false,
-                dadosModal: []
+                dadosModal: {}
             }
         },
 
@@ -33,6 +33,18 @@
 
             hasFiltrosAtivos() {
                 return Boolean(this.termoPesquisa || this.filtroVendedor || this.filtroProducao);
+            },
+
+            tipoEntregaModal() {
+                const er = this.dadosModal?.entrega_retirada;
+                const tipoModel = this.dadosModal?.entrega_retirada_type || '';
+                if (!er) return null;
+                if (tipoModel.includes('Retirada')) return 'retirada';
+                if (er.entregador_id) return 'entrega';
+                if (tipoModel.includes('Entrega') || er.rua || er.bairro_id || er.valor_uber !== null && er.valor_uber !== undefined) {
+                    return 'uber';
+                }
+                return 'retirada';
             },
 
             pedidosFiltrados() {
@@ -61,11 +73,14 @@
                         }
                     }
 
-                    // Filtro por Produção
+                    // Filtro por Produção / Pronta Entrega
                     if (this.filtroProducao === 'feito' && !pedido.produzido) {
                         return false;
                     }
                     if (this.filtroProducao === 'a_fazer' && pedido.produzido) {
+                        return false;
+                    }
+                    if (this.filtroProducao === 'pronta_entrega' && !this.temProntaEntrega(pedido)) {
                         return false;
                     }
 
@@ -75,6 +90,35 @@
         },
 
         methods: {
+            temProntaEntrega(pedido) {
+                return Array.isArray(pedido?.produtos) && pedido.produtos.some(p => Boolean(p.pivot && p.pivot.pronta_entrega));
+            },
+
+            calcularEstorno(valorTotal, valorAntecipado) {
+                const total = parseFloat(valorTotal) || 0;
+                const antecipado = parseFloat(valorAntecipado) || 0;
+                const diff = Number((antecipado - total).toFixed(2));
+                return diff > 0 ? diff : 0;
+            },
+
+            formatarValor(valor) {
+                if (valor === null || valor === undefined || valor === '') return 'R$ 0,00';
+                const num = parseFloat(valor);
+                if (Number.isNaN(num)) return 'R$ 0,00';
+                return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            },
+
+            formatarData(dataStr) {
+                if (!dataStr) return '-';
+                if (typeof dataStr === 'string' && dataStr.includes('-')) {
+                    const partes = dataStr.split('T')[0].split('-');
+                    if (partes.length === 3) {
+                        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+                    }
+                }
+                return dataStr;
+            },
+
             limparFiltros() {
                 this.termoPesquisa = '';
                 this.filtroVendedor = '';
@@ -110,6 +154,13 @@
                     const todosProdutosProduzidos = produtos.length > 0 &&
                         produtos.every(p => Boolean(p.pivot && p.pivot.produzido));
 
+                    const entregaRetirada = response?.data?.entrega_retirada
+                        ? {
+                            ...response.data.entrega_retirada,
+                            data: this.formatarData(response.data.entrega_retirada.data)
+                        }
+                        : null;
+
                     this.dadosModal = {
                         dados: {
                             valor_total: response?.data.valor_total,
@@ -120,13 +171,10 @@
                         pago: Boolean(response?.data.pago),
                         produzido: Boolean(response?.data.produzido || todosProdutosProduzidos),
                         nome_cliente: response?.data.cliente?.nome,
-                        entrega_retirada: response?.data.entrega_retirada,
+                        entrega_retirada_type: response?.data.entrega_retirada_type || '',
+                        entrega_retirada: entregaRetirada,
                         produtos: produtos
                     };
-                    if (this.dadosModal.entrega_retirada && this.dadosModal.entrega_retirada.data) {
-                        const data = new Date(this.dadosModal.entrega_retirada.data);
-                        this.dadosModal.entrega_retirada.data = data.toLocaleDateString('pt-BR');
-                    }
                     this.modal = true;
 
                 } catch (error) {
@@ -154,14 +202,11 @@
                             Swal.showLoading();
 
                             const endpoint = this.rota_pedidos ? `${this.rota_pedidos}/${pedido_id}/pagar` : `/vendas/pedidos/${pedido_id}/pagar`;
-                            const response = await $.ajax({
-                                type: 'POST',
-                                url: endpoint,
-                            });
+                            const response = await axios.post(endpoint);
 
                             window.Toast.fire({
                                 icon: 'success',
-                                title: response?.message
+                                title: response?.data?.message || 'Pedido pago com sucesso!'
                             });
 
                             await this.detalhesPedido(pedido_id);
@@ -171,7 +216,7 @@
                             window.Toast.fire({
                                 icon: 'error',
                                 title: 'Erro ao atualizar pedido.',
-                                text: error?.message || 'Erro interno no servidor.'
+                                text: error?.response?.data?.message || 'Erro interno no servidor.'
                             });
                         }
                     }
@@ -227,9 +272,11 @@
                     cancelButtonText: 'Cancelar'
                 }).then(async (result) => {
                     if (result.isConfirmed) {
-                        await marcarComoFeito(pedido_id, produto_id);
-                        await this.detalhesPedido(pedido_id);
-                        await this.buscarPedidos();
+                        const ok = await marcarComoFeito(pedido_id, produto_id);
+                        if (ok) {
+                            await this.detalhesPedido(pedido_id);
+                            await this.buscarPedidos();
+                        }
                     }
                 });
             },
@@ -298,24 +345,37 @@
                 window.location.href = endpoint;
             },
 
-            async excluirPedido(pedido_id) {
-                try {
-                    const endpoint = this.rota_pedidos ? `${this.rota_pedidos}/${pedido_id}/destroy` : `/vendas/pedidos/${pedido_id}/destroy`;
-                    await axios.post(endpoint);
+            excluirPedido(pedido_id) {
+                Swal.fire({
+                    title: 'Excluir pedido?',
+                    text: `Deseja realmente excluir o pedido #${pedido_id}? Esta ação não pode ser desfeita.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Sim, excluir',
+                    cancelButtonText: 'Cancelar'
+                }).then(async (result) => {
+                    if (!result.isConfirmed) return;
 
-                    window.Toast.fire({
-                        icon: 'success',
-                        title: 'Pedido excluído com sucesso!'
-                    });
+                    try {
+                        const endpoint = this.rota_pedidos ? `${this.rota_pedidos}/${pedido_id}/destroy` : `/vendas/pedidos/${pedido_id}/destroy`;
+                        await axios.post(endpoint);
 
-                    await this.buscarPedidos();
-                } catch (error) {
-                    window.Toast.fire({
-                       icon: 'error',
-                       title: 'Não foi possível excluir o pedido.',
-                       text: error.response?.message || 'Erro interno no servidor.'
-                    });
-                }
+                        window.Toast.fire({
+                            icon: 'success',
+                            title: 'Pedido excluído com sucesso!'
+                        });
+
+                        await this.buscarPedidos();
+                    } catch (error) {
+                        window.Toast.fire({
+                            icon: 'error',
+                            title: 'Não foi possível excluir o pedido.',
+                            text: error.response?.data?.message || 'Erro interno no servidor.'
+                        });
+                    }
+                });
             }
         }
     }

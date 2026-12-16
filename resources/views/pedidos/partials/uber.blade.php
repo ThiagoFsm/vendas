@@ -23,17 +23,17 @@
     <div class="col-lg-2 col-md-6 text-center">
         <label for="valor_uber" class="form-label small fw-bold text-muted">Valor R$</label>
         <input type="text" id="valor_uber" name="valor_uber" class="form-control border-2 text-center"
-               v-model="uber.valor_uber" style="height: 48px; border-radius: 8px; font-size: 18px" v-money="$dinheiro" required>
+               v-model="uber.valor_uber" style="height: 48px; border-radius: 8px; font-size: 18px" v-money="$dinheiro">
     </div>
     <div class="col-lg-4 col-md-4 text-center">
         <label for="data" class="form-label small fw-bold text-muted">Data</label>
         <input type="date" id="data" name="data" class="form-control border-2"
-               v-model="uber.data" style="height: 48px; border-radius: 8px;" autocomplete="on" required>
+               v-model="uber.data" style="height: 48px; border-radius: 8px;" autocomplete="on">
     </div>
     <div class="col-lg-4 col-md-4 text-center">
         <label for="periodo" class="form-label small fw-bold text-muted">Período</label>
         <select class="form-select select-input border-2" name="periodo" id="periodo"
-                v-model="uber.periodo" style="height: 48px; border-radius: 8px" v-select required>
+                v-model="uber.periodo" style="height: 48px; border-radius: 8px" v-select>
             <option value="">Selecione</option>
             <option value="Manhã">Manhã</option>
             <option value="Tarde">Tarde</option>

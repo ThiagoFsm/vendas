@@ -3,13 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PedidosRequest;
+use App\Models\Cliente;
 use App\Models\Pedido;
 use App\Models\Retirada;
 use App\Services\PedidoService;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use InvalidArgumentException;
 use Throwable;
 
 class PedidoController extends Controller
@@ -58,11 +61,28 @@ class PedidoController extends Controller
     }
 
     /**
-     * @param $cliente_id
-     * @return Factory|\Illuminate\Contracts\View\View|View
+     * @param int|string|null $cliente_id
+     * @return Factory|\Illuminate\Contracts\View\View|View|RedirectResponse
      */
     public function create($cliente_id = null)
     {
+        $clienteValido = false;
+
+        if (!is_null($cliente_id)) {
+            $clienteValido = Cliente::where('id', $cliente_id)->exists();
+        } else {
+            $clientePendente = session('cliente_pendente_pedido');
+            $clienteValido = is_array($clientePendente)
+                && !empty($clientePendente['nome'])
+                && !empty($clientePendente['vendedor_id']);
+        }
+
+        if (!$clienteValido) {
+            return redirect()
+                ->route('vendas.clientes.create')
+                ->withErrors(['cliente' => 'Cadastre um cliente antes de criar um pedido.']);
+        }
+
         return view('pedidos.create', [
             'clienteId' => $cliente_id,
             'pedidoId' => null,
@@ -70,12 +90,18 @@ class PedidoController extends Controller
     }
 
     /**
-     * @param $pedidoId
-     * @return Factory|\Illuminate\Contracts\View\View|View
+     * @param int|string $pedidoId
+     * @return Factory|\Illuminate\Contracts\View\View|View|RedirectResponse
      */
     public function edit($pedidoId)
     {
         $pedido = Pedido::findOrFail($pedidoId);
+
+        if (empty($pedido->cliente_id)) {
+            return redirect()
+                ->route('vendas.pedidos.index')
+                ->withErrors(['cliente' => 'Este pedido não possui cliente vinculado e não pode ser editado.']);
+        }
 
         return view('pedidos.create', [
             'pedidoId' => $pedido->id,
@@ -85,7 +111,7 @@ class PedidoController extends Controller
 
     /**
      * @param PedidosRequest $request
-     * @param $pedidoId
+     * @param int|string|null $pedidoId
      * @return JsonResponse
      * @throws Throwable
      */
@@ -96,15 +122,34 @@ class PedidoController extends Controller
         $isUpdate = (bool) $pedidoId;
 
         $produtos = $this->pedidoService->prepararProdutosSalvar($dados['pedido'] ?? []);
-        $pedidoPreparado = $this->pedidoService->prepararPedidoSalvar($dados);
+        $pedidoPreparado = $this->pedidoService->prepararPedidoSalvar($dados) ?? [];
+        $tipoEntregaRetirada = $dados['tipo_entrega_retirada'] ?? null;
+        $dadosEntregaRetirada = $dados['entrega_retirada'] ?? null;
 
-        if ($isUpdate) {
-            $pedido = $this->pedidoService->atualizarPedido($pedidoId, $pedidoPreparado, $dados['entrega_retirada'] ?? null, $produtos);
-        } else {
-            $entrega_retirada = $this->pedidoService->gerenciarEntregaRetirada($dados['entrega_retirada'] ?? null);
-            $dadosCliente = $dados['cliente'] ?? session('cliente_pendente_pedido');
-            $pedido = $this->pedidoService->salvarPedido($pedidoPreparado, $entrega_retirada, $produtos, is_array($dadosCliente) ? $dadosCliente : null);
-            session()->forget('cliente_pendente_pedido');
+        try {
+            if ($isUpdate) {
+                $pedido = $this->pedidoService->atualizarPedido(
+                    $pedidoId,
+                    $pedidoPreparado,
+                    $dadosEntregaRetirada,
+                    $tipoEntregaRetirada,
+                    $produtos
+                );
+            } else {
+                $dadosCliente = $dados['cliente'] ?? session('cliente_pendente_pedido');
+                $pedido = $this->pedidoService->salvarPedido(
+                    $pedidoPreparado,
+                    $dadosEntregaRetirada,
+                    $tipoEntregaRetirada,
+                    $produtos,
+                    is_array($dadosCliente) ? $dadosCliente : null
+                );
+                session()->forget('cliente_pendente_pedido');
+            }
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
         }
 
         $mensagem = $isUpdate
@@ -199,6 +244,16 @@ class PedidoController extends Controller
 
         return response()->json([
             'message' => $mensagem
+        ]);
+    }
+
+    public function inativar(Pedido $pedido): JsonResponse
+    {
+        $inativado = $this->pedidoService->inativarPedido($pedido);
+
+        return response()->json([
+            'message' => $inativado ? 'Pedido inativado com sucesso!' : 'O pedido já está inativo.',
+            'redirect' => route('vendas.pedidos.index'),
         ]);
     }
 

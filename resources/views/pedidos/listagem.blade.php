@@ -4,7 +4,7 @@
             <h3 class="fw-bold mb-0">Pedidos</h3>
             <h5 class="text-muted">Gerencie as vendas e status de pagamento</h5>
         </div>
-        <a :href="rota_criar" class="btn btn-confirmar" style="border-radius:8px;" @click.prevent="criarPedido">
+        <a :href="rota_criar_cliente" class="btn btn-confirmar" style="border-radius:8px;" @click.prevent="criarPedido">
             Novo Pedido
         </a>
     </div>
@@ -56,6 +56,7 @@
                         <option value="">Toda Produção</option>
                         <option value="a_fazer">À fazer</option>
                         <option value="feito">Feito</option>
+                        <option value="pronta_entrega">Com Pronta Entrega</option>
                     </select>
                 </div>
 
@@ -112,11 +113,16 @@
                     </tr>
                     <template v-else>
                         <tr v-for="pedido in pedidosFiltrados" :key="pedido.id" class="text-center">
-                            <td class="fw-bold text-dark">@{{ pedido.id }}</td>
+                            <td class="fw-bold text-dark">
+                                <div>@{{ pedido.id }}</div>
+                                <span v-if="temProntaEntrega(pedido)" class="badge bg-primary mt-1" style="font-size: 0.75rem;" title="Este pedido possui itens à pronta entrega">
+                                    <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                                </span>
+                            </td>
                             <td class="text-start">@{{ pedido.cliente ? pedido.cliente.nome : '-' }}</td>
                             <td class="text-muted">@{{ pedido.cliente && pedido.cliente.vendedor ? pedido.cliente.vendedor.nome : '-' }}</td>
                             <td>@{{ pedido.quantidade_itens }}</td>
-                            <td>@{{ pedido.valor_total }}</td>
+                            <td>@{{ formatarValor(pedido.valor_total) }}</td>
                             <td>
                                 <span
                                     class="badge-status"
@@ -127,6 +133,11 @@
                                     }">
                                     @{{ pedido.pago ? 'Pago' : 'Pendente' }}
                                 </span>
+                                <div v-if="calcularEstorno(pedido.valor_total, pedido.valor_antecipado) > 0" class="mt-1">
+                                    <span class="badge bg-primary text-white" style="font-size: 0.75rem;">
+                                        Estorno: @{{ formatarValor(calcularEstorno(pedido.valor_total, pedido.valor_antecipado)) }}
+                                    </span>
+                                </div>
                             </td>
                             <td v-if="pedido.produzido">
                                 <div class="d-flex align-items-center justify-content-center">

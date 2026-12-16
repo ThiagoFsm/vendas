@@ -38,17 +38,25 @@
                         </div>
                         <div class="col-md-3">
                             <span class="text-muted small d-block">Valor Total:</span>
-                            <span class="fw-bold text-dark">@{{ dadosModal.dados.valor_total }}</span>
+                            <span class="fw-bold text-dark">@{{ formatarValor(dadosModal.dados.valor_total) }}</span>
                         </div>
                         <div class="col-md-3">
                             <span class="text-muted small d-block">Valor Antecipado:</span>
-                            <span class="text-dark">@{{ dadosModal.dados.valor_antecipado }}</span>
+                            <span class="text-dark">@{{ formatarValor(dadosModal.dados.valor_antecipado) }}</span>
                         </div>
                         <div class="col-md-3">
-                            <span class="text-muted small d-block">Valor Restante:</span>
-                            <span class="fw-bold" :class="dadosModal.pago ? 'text-success' : 'text-danger'">
-                                @{{ dadosModal.dados.valor_restante }}
-                            </span>
+                            <template v-if="calcularEstorno(dadosModal.dados.valor_total, dadosModal.dados.valor_antecipado) > 0">
+                                <span class="text-muted small d-block">Troco / Estorno:</span>
+                                <span class="fw-bold text-primary">
+                                    @{{ formatarValor(calcularEstorno(dadosModal.dados.valor_total, dadosModal.dados.valor_antecipado)) }}
+                                </span>
+                            </template>
+                            <template v-else>
+                                <span class="text-muted small d-block">Valor Restante:</span>
+                                <span class="fw-bold" :class="dadosModal.pago ? 'text-success' : 'text-danger'">
+                                    @{{ formatarValor(dadosModal.dados.valor_restante) }}
+                                </span>
+                            </template>
                         </div>
                     </div>
                 </div>
@@ -59,10 +67,10 @@
                 <div class="card-header bg-white border-bottom fw-bold text-dark py-2 px-3 d-flex justify-content-between align-items-center">
                     <span><i class="bi bi-geo-alt-fill text-danger me-1"></i> Informações do Envio / Retirada</span>
                     <!-- Badge do Tipo -->
-                    <span v-if="dadosModal.entrega_retirada.rua" class="badge bg-dark text-white px-2 py-1">
+                    <span v-if="tipoEntregaModal === 'uber'" class="badge bg-dark text-white px-2 py-1">
                         <i class="bi bi-car-front-fill me-1"></i> Uber
                     </span>
-                    <span v-else-if="dadosModal.entrega_retirada.entregador_id" class="badge bg-primary text-white px-2 py-1">
+                    <span v-else-if="tipoEntregaModal === 'entrega'" class="badge bg-primary text-white px-2 py-1">
                         <i class="bi bi-bicycle me-1"></i> Entrega
                     </span>
                     <span v-else class="badge bg-info text-dark px-2 py-1">
@@ -71,11 +79,11 @@
                 </div>
                 <div class="card-body p-3">
                     <!-- Detalhes se for Uber -->
-                    <div class="row g-3" v-if="dadosModal.entrega_retirada.rua">
+                    <div class="row g-3" v-if="tipoEntregaModal === 'uber'">
                         <div class="col-12">
                             <span class="text-muted small d-block">Endereço de Destino:</span>
                             <span class="fw-bold text-dark">
-                                @{{ dadosModal.entrega_retirada.rua + ', ' + dadosModal.entrega_retirada.numero + (dadosModal.entrega_retirada.bairro ? ' - ' + dadosModal.entrega_retirada.bairro.descricao : '') }}
+                                @{{ (dadosModal.entrega_retirada.rua || '-') + (dadosModal.entrega_retirada.numero ? ', ' + dadosModal.entrega_retirada.numero : '') + (dadosModal.entrega_retirada.bairro ? ' - ' + dadosModal.entrega_retirada.bairro.descricao : '') }}
                             </span>
                         </div>
                         <div class="col-md-3">
@@ -91,7 +99,10 @@
                         </div>
                         <div class="col-md-3">
                             <span class="text-muted small d-block">Valor do Uber:</span>
-                            <span class="fw-bold text-success">@{{ dadosModal.entrega_retirada.valor_uber }}</span>
+                            <span v-if="dadosModal.entrega_retirada.valor_uber && Number(dadosModal.entrega_retirada.valor_uber) > 0" class="fw-bold text-success">
+                                @{{ formatarValor(dadosModal.entrega_retirada.valor_uber) }}
+                            </span>
+                            <span v-else class="fw-bold text-muted">A definir</span>
                         </div>
                         <div class="col-md-3">
                             <span class="text-muted small d-block">Entrega:</span>
@@ -110,7 +121,7 @@
                     </div>
 
                     <!-- Detalhes se for Entrega com Entregador -->
-                    <div class="row g-3" v-else-if="dadosModal.entrega_retirada.entregador_id">
+                    <div class="row g-3" v-else-if="tipoEntregaModal === 'entrega'">
                         <div class="col-md-3">
                             <span class="text-muted small d-block">Entregador(a):</span>
                             <span class="fw-bold text-dark">
@@ -203,9 +214,14 @@
                             <tr v-if="!dadosModal.produtos || dadosModal.produtos.length === 0">
                                 <td colspan="5" class="py-3 text-muted">Nenhum item encontrado.</td>
                             </tr>
-                            <tr v-else v-for="produto in dadosModal.produtos" :key="produto.id">
+                            <tr v-else v-for="(produto, idx) in dadosModal.produtos" :key="produto.pivot && produto.pivot.id ? produto.pivot.id : (produto.id + '-' + idx)">
                                 <td class="fw-bold">@{{ produto.pivot.quantidade }}</td>
-                                <td class="text-start">@{{ produto.tipo_produto ? produto.tipo_produto.descricao : '-' }}</td>
+                                <td class="text-start">
+                                    <span>@{{ produto.tipo_produto ? produto.tipo_produto.descricao : '-' }}</span>
+                                    <span v-if="produto.pivot && produto.pivot.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.85rem;">
+                                        <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                                    </span>
+                                </td>
                                 <td>@{{ produto.sabor ? produto.sabor.descricao : '-' }}</td>
                                 <td>@{{ produto.tamanho ? produto.tamanho.descricao : '-' }}</td>
                                 <td>

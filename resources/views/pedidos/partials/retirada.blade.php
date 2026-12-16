@@ -12,7 +12,7 @@
     <div class="col-lg-3 col-md-6 text-center">
         <label for="data" class="form-label small fw-bold text-muted">Data</label>
         <input type="date" id="data" name="data" class="form-control border-2"
-               v-model="retirada.data" style="height: 48px; border-radius: 8px;" required>
+               v-model="retirada.data" style="height: 48px; border-radius: 8px;">
     </div>
     <div class="col-lg-3 col-md-6 text-center">
         <label for="periodo" class="form-label small fw-bold text-muted">Período</label>
