@@ -6,6 +6,7 @@ use App\Http\Controllers\EntregaController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ProducaoController;
 use App\Http\Controllers\ProdutoController;
+use App\Http\Controllers\ProntaEntregaController;
 use App\Http\Controllers\RetiradaController;
 use App\Http\Controllers\SaborController;
 use Illuminate\Support\Facades\Route;
@@ -36,7 +37,7 @@ Route::prefix('vendas')->name('vendas.')->group(function () {
         Route::get('/{cliente_id}/dependencias', [PedidoController::class, 'dependencias'])->name('dependencias.cliente');
         Route::get('/create', [PedidoController::class, 'create'])->name('create');
         Route::get('/{cliente_id}/create', [PedidoController::class, 'create'])->name('create.cliente');
-        Route::get('/{pedido_id?}/edit', [PedidoController::class, 'edit'])->name('edit');
+        Route::get('/{pedido_id}/edit', [PedidoController::class, 'edit'])->name('edit');
         Route::get('/{pedido}', [PedidoController::class, 'show'])->name('show');
         Route::post('/store', [PedidoController::class, 'store'])->name('store');
         Route::post('/cancelar-criacao', [PedidoController::class, 'cancelarCriacao'])->name('cancelarCriacao');
@@ -44,6 +45,7 @@ Route::prefix('vendas')->name('vendas.')->group(function () {
         Route::post('/{pedido}/pagar', [PedidoController::class, 'pagar'])->name('pagar');
         Route::post('/{pedido}/produzir', [PedidoController::class, 'produzir'])->name('produzir');
         Route::post('/{pedido}/entregar-retirar', [PedidoController::class, 'entregarRetirar'])->name('entregarRetirar');
+        Route::post('/{pedido}/inativar', [PedidoController::class, 'inativar'])->name('inativar');
         Route::post('/{pedido}/destroy', [PedidoController::class, 'destroy'])->name('destroy');
     });
 
@@ -56,6 +58,14 @@ Route::prefix('vendas')->name('vendas.')->group(function () {
     Route::prefix('producao')->name('producao.')->group(function () {
         Route::get('/', [ProducaoController::class, 'index'])->name('index');
         Route::post('/{produto}/{pedido}', [ProducaoController::class, 'store'])->name('marcarProdutoFeito');
+    });
+
+    Route::prefix('pronta-entrega')->name('pronta_entrega.')->group(function () {
+        Route::get('/', [ProntaEntregaController::class, 'index'])->name('index');
+        Route::get('/dependencias', [ProntaEntregaController::class, 'dependencias'])->name('dependencias');
+        Route::post('/store', [ProntaEntregaController::class, 'store'])->name('store');
+        Route::post('/{prontaEntrega}/update', [ProntaEntregaController::class, 'update'])->name('update');
+        Route::post('/{prontaEntrega}/destroy', [ProntaEntregaController::class, 'destroy'])->name('destroy');
     });
 
     Route::prefix('produtos')->name('produtos.')->group(function () {

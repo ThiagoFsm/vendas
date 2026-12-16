@@ -331,6 +331,11 @@
             </a>
         </li>
         <li class="nav-item">
+            <a href="{{ route('vendas.pronta_entrega.index') }}" class="nav-link {{ request()->routeIs('vendas.pronta_entrega.*') || request()->is('vendas/pronta-entrega*') ? 'active' : '' }}">
+                <i class="bi bi-lightning-charge"></i> Pronta Entrega
+            </a>
+        </li>
+        <li class="nav-item">
             <a href="{{ route('vendas.produtos.index') }}" class="nav-link {{ request()->routeIs('vendas.produtos.*') || request()->is('vendas/produtos*') ? 'active' : '' }}">
                 <i class="bi bi-box-seam"></i> Produtos
             </a>
