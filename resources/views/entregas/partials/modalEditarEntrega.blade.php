@@ -38,26 +38,24 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="edit_data" class="form-label fw-bold small text-muted text-uppercase">
-                                    Data da Entrega <span class="text-danger">*</span>
+                                    Data da Entrega
                                 </label>
                                 <input
                                     type="date"
                                     id="edit_data"
                                     class="form-control"
                                     v-model="formEditar.data"
-                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                             </div>
                             <div class="col-md-4">
                                 <label for="edit_periodo" class="form-label fw-bold small text-muted text-uppercase">
-                                    Período <span class="text-danger">*</span>
+                                    Período
                                 </label>
                                 <select
                                     id="edit_periodo"
                                     class="form-select"
                                     v-model="formEditar.periodo"
-                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                                     <option value="">Selecione o período...</option>
@@ -165,7 +163,7 @@
                         <div class="row g-3">
                             <div class="col-12">
                                 <label for="edit_valor_uber" class="form-label fw-bold small text-muted text-uppercase">
-                                    Valor Uber (R$) <span class="text-danger">*</span>
+                                    Valor Uber (R$) <span class="text-muted fw-normal text-lowercase">(opcional)</span>
                                 </label>
                                 <div class="input-group">
                                     <span class="input-group-text" style="border-radius: 8px 0 0 8px; border: 1.5px solid #d1d5db; border-right: none;">R$</span>
@@ -176,7 +174,6 @@
                                         placeholder="0,00"
                                         v-model="formEditar.valor_uber"
                                         v-money="$dinheiro"
-                                        :required="formEditar.modalidade === 'uber'"
                                         style="border-radius: 0 8px 8px 0; border: 1.5px solid #d1d5db; height: 48px;"
                                     >
                                 </div>

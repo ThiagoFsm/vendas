@@ -199,6 +199,13 @@ export default {
             return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         },
 
+        calcularEstorno(valorTotal, valorAntecipado) {
+            const total = parseFloat(valorTotal) || 0;
+            const antecipado = parseFloat(valorAntecipado) || 0;
+            const diff = Number((antecipado - total).toFixed(2));
+            return diff > 0 ? diff : 0;
+        },
+
         async carregarDependencias() {
             try {
                 const endpoint = this.rota_dependencias || '/vendas/entregas/dependencias';
@@ -239,13 +246,22 @@ export default {
             this.dadosModal = {};
         },
 
+        editarDesdeDetalhes() {
+            const entrega = this.dadosModal;
+            this.fecharModal();
+            if (entrega && entrega.id) {
+                this.abrirModalEditar(entrega);
+            }
+        },
+
         abrirModalEditar(entrega) {
             this.entregaEditando = entrega;
             const modalidade = this.tipoEntrega(entrega) === 'uber' ? 'uber' : 'entrega';
 
             let valorUberStr = '';
             if (entrega.valor_uber !== null && entrega.valor_uber !== undefined && entrega.valor_uber !== '') {
-                valorUberStr = String(entrega.valor_uber).replace('.', ',');
+                const num = parseFloat(entrega.valor_uber);
+                valorUberStr = Number.isNaN(num) ? '' : num.toFixed(2).replace('.', ',');
             }
 
             this.formEditar = {
@@ -273,6 +289,24 @@ export default {
         async salvarEdicaoEntrega() {
             if (!this.formEditar.id) return;
 
+            if (this.formEditar.realizada && this.entregaEditando?.pedido) {
+                const pedido = this.entregaEditando.pedido;
+                const produtos = Array.isArray(pedido.produtos) ? pedido.produtos : [];
+                const todosItensProntos = produtos.length > 0
+                    ? produtos.every(p => Boolean(p.pivot && p.pivot.produzido))
+                    : Boolean(pedido.produzido);
+
+                if (!pedido.produzido || !todosItensProntos) {
+                    if (window.Toast) {
+                        window.Toast.fire({
+                            icon: 'warning',
+                            title: 'Não é possível marcar como entregue: todos os itens do pedido precisam estar produzidos primeiro.'
+                        });
+                    }
+                    return;
+                }
+            }
+
             // Validação de acordo com a modalidade
             if (this.formEditar.modalidade === 'entrega' && !this.formEditar.entregador_id) {
                 if (window.Toast) {
@@ -285,11 +319,11 @@ export default {
             }
 
             if (this.formEditar.modalidade === 'uber') {
-                if (!this.formEditar.valor_uber) {
+                if (!this.formEditar.bairro_id || !this.formEditar.rua || !this.formEditar.numero) {
                     if (window.Toast) {
                         window.Toast.fire({
                             icon: 'warning',
-                            title: 'Por favor, informe o valor do Uber.'
+                            title: 'Preencha bairro, rua e número para a entrega por Uber.'
                         });
                     }
                     return;
@@ -300,6 +334,7 @@ export default {
             try {
                 const endpoint = `/vendas/entregas/${this.formEditar.id}/update`;
                 const payload = {
+                    modalidade: this.formEditar.modalidade,
                     data: this.formEditar.data || null,
                     periodo: this.formEditar.periodo || null,
                     horas: this.formEditar.horas || null,
@@ -337,7 +372,9 @@ export default {
 
                 this.fecharModalEditar();
             } catch (error) {
-                const msg = error.response?.data?.message || 'Erro ao atualizar dados da entrega.';
+                const erros = error.response?.data?.errors;
+                const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
+                const msg = primeiroErro || error.response?.data?.message || 'Erro ao atualizar dados da entrega.';
                 if (window.Toast) {
                     window.Toast.fire({
                         icon: 'error',
@@ -369,25 +406,25 @@ export default {
                         const endpoint = `/vendas/pedidos/${pedido_id}/pagar`;
                         const response = await axios.post(endpoint);
 
-                        if (window.Toast) {
-                            window.Toast.fire({
-                                icon: 'success',
-                                title: response?.data?.message || 'Pagamento confirmado!'
-                            });
-                        }
-
                         if (this.dadosModal?.pedido) {
+                            this.$set(this.dadosModal.pedido, 'valor_antecipado', this.dadosModal.pedido.valor_total);
                             this.$set(this.dadosModal.pedido, 'pago', true);
                             this.$set(this.dadosModal.pedido, 'valor_restante', 0);
                         }
 
                         const entregaAtual = this.entregas.find(e => e.pedido?.id === pedido_id);
                         if (entregaAtual && entregaAtual.pedido) {
+                            this.$set(entregaAtual.pedido, 'valor_antecipado', entregaAtual.pedido.valor_total);
                             this.$set(entregaAtual.pedido, 'pago', true);
                             this.$set(entregaAtual.pedido, 'valor_restante', 0);
                         }
 
-                        Swal.close();
+                        if (window.Toast) {
+                            window.Toast.fire({
+                                icon: 'success',
+                                title: response?.data?.message || 'Pagamento confirmado!'
+                            });
+                        }
                     } catch (error) {
                         if (window.Toast) {
                             window.Toast.fire({
@@ -420,13 +457,6 @@ export default {
                         const endpoint = `/vendas/pedidos/${pedido_id}/produzir`;
                         const response = await axios.post(endpoint);
 
-                        if (window.Toast) {
-                            window.Toast.fire({
-                                icon: 'success',
-                                title: response?.data?.message || 'Pedido marcado como feito!'
-                            });
-                        }
-
                         if (this.dadosModal?.pedido) {
                             this.$set(this.dadosModal.pedido, 'produzido', true);
                             if (Array.isArray(this.dadosModal.pedido.produtos)) {
@@ -441,9 +471,21 @@ export default {
                         const entregaAtual = this.entregas.find(e => e.pedido?.id === pedido_id);
                         if (entregaAtual && entregaAtual.pedido) {
                             this.$set(entregaAtual.pedido, 'produzido', true);
+                            if (Array.isArray(entregaAtual.pedido.produtos)) {
+                                entregaAtual.pedido.produtos.forEach(p => {
+                                    if (p.pivot) {
+                                        this.$set(p.pivot, 'produzido', true);
+                                    }
+                                });
+                            }
                         }
 
-                        Swal.close();
+                        if (window.Toast) {
+                            window.Toast.fire({
+                                icon: 'success',
+                                title: response?.data?.message || 'Pedido marcado como feito!'
+                            });
+                        }
                     } catch (error) {
                         if (window.Toast) {
                             window.Toast.fire({

@@ -68,14 +68,21 @@
             },
 
             async marcarProdutoComoFeito(pedido_id, produto_id) {
-                await marcarComoFeito(pedido_id, produto_id);
+                const ok = await marcarComoFeito(pedido_id, produto_id);
+                if (!ok) {
+                    return;
+                }
+
                 if (this.dadosModal && Array.isArray(this.dadosModal)) {
                     const pedido = this.dadosModal.find(p => p.id === pedido_id);
                     if (pedido && pedido.produtos) {
-                        const prod = pedido.produtos.find(pr => pr.id === produto_id);
-                        if (prod && prod.pivot) {
-                            this.$set(prod.pivot, 'produzido', true);
-                        }
+                        pedido.produtos
+                            .filter(pr => pr.id === produto_id)
+                            .forEach(prod => {
+                                if (prod && prod.pivot) {
+                                    this.$set(prod.pivot, 'produzido', true);
+                                }
+                            });
                     }
                 }
             },
@@ -107,22 +114,40 @@
                 return Boolean(this.termoPesquisa || this.filtroProducao);
             },
 
-            dadosModalFiltrados() {
+            itensModal() {
                 if (!this.dadosModal || !Array.isArray(this.dadosModal)) return [];
 
-                return this.dadosModal.filter(pedido => {
+                const itens = [];
+                this.dadosModal.forEach(pedido => {
+                    if (Array.isArray(pedido.produtos)) {
+                        pedido.produtos.forEach(produto => {
+                            itens.push({
+                                chave: `${pedido.id}-${produto.id}`,
+                                pedido_id: pedido.id,
+                                cliente_nome: pedido.cliente?.nome || '-',
+                                produto: produto,
+                            });
+                        });
+                    }
+                });
+
+                return itens;
+            },
+
+            dadosModalFiltrados() {
+                return this.itensModal.filter(item => {
                     // 1. Filtro por Cliente
                     if (this.termoPesquisa && this.termoPesquisa.trim()) {
                         const normalizar = (texto) => (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                         const termo = normalizar(this.termoPesquisa.trim());
-                        const nomeCliente = normalizar(pedido.cliente?.nome);
+                        const nomeCliente = normalizar(item.cliente_nome);
                         if (!nomeCliente.includes(termo)) {
                             return false;
                         }
                     }
 
                     // 2. Filtro por Produção (feito ou à fazer)
-                    const produzido = Boolean(pedido.produtos?.[0]?.pivot?.produzido);
+                    const produzido = Boolean(item.produto?.pivot?.produzido);
                     if (this.filtroProducao === 'feito' && !produzido) {
                         return false;
                     }

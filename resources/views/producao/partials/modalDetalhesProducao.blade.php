@@ -66,13 +66,13 @@
                 </button>
             </div>
 
-            <div class="text-muted small" v-if="dadosModal && dadosModal.length">
-                <span>Exibindo: <strong>@{{ dadosModalFiltrados.length }}</strong> de <strong>@{{ dadosModal.length }}</strong> item(ns)</span>
+            <div class="text-muted small" v-if="itensModal && itensModal.length">
+                <span>Exibindo: <strong>@{{ dadosModalFiltrados.length }}</strong> de <strong>@{{ itensModal.length }}</strong> item(ns)</span>
             </div>
         </div>
 
         <div class="modal-body-scrollable flex-grow-1" style="min-height: 0; max-height: none !important; overflow-y: auto; overflow-x: auto; padding: 0;">
-            <div v-if="!dadosModal || dadosModal.length === 0" class="d-flex align-items-center justify-content-center h-100 py-5 text-muted">
+            <div v-if="!itensModal || itensModal.length === 0" class="d-flex align-items-center justify-content-center h-100 py-5 text-muted">
                 <span>Nenhum item encontrado.</span>
             </div>
             <div v-else-if="dadosModalFiltrados.length === 0" class="d-flex align-items-center justify-content-center h-100 py-5 text-muted">
@@ -89,15 +89,20 @@
                 </tr>
                 </thead>
                 <tbody>
-                <tr v-for="(pedido, idx) in dadosModalFiltrados" :key="idx" class="text-center">
-                    <td class="p-2">@{{ pedido.produtos[0].pivot.quantidade }}</td>
-                    <td class="p-2">@{{ pedido.produtos[0].tamanho.descricao }}</td>
-                    <td class="p-2">@{{ pedido.cliente.nome }}</td>
+                <tr v-for="item in dadosModalFiltrados" :key="item.chave" class="text-center">
+                    <td class="p-2">@{{ item.produto.pivot.quantidade }}</td>
+                    <td class="p-2">@{{ item.produto.tamanho ? item.produto.tamanho.descricao : '-' }}</td>
+                    <td class="p-2">
+                        <span>@{{ item.cliente_nome }}</span>
+                        <span v-if="item.produto.pivot && item.produto.pivot.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.8rem;">
+                            <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                        </span>
+                    </td>
                     <td>
                         <div class="d-flex gap-1 justify-content-center">
-                            <button v-if="!pedido.produtos[0].pivot.produzido" class="btn-action btn-view"
+                            <button v-if="!item.produto.pivot.produzido" class="btn-action btn-view"
                                     style="color: green; --btn-hover-bg: #C4FDC4FF; border-color: green"
-                                    @click.prevent="marcarProdutoComoFeito(pedido.id, pedido.produtos[0].id)">
+                                    @click.prevent="marcarProdutoComoFeito(item.pedido_id, item.produto.id)">
                                 Marcar como feito
                             </button>
                             <a v-else class="btn-marcar-feito">

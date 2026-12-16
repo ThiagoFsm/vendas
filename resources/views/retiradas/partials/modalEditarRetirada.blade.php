@@ -38,26 +38,24 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="edit_retirada_data" class="form-label fw-bold small text-muted text-uppercase">
-                                    Data da Retirada <span class="text-danger">*</span>
+                                    Data da Retirada
                                 </label>
                                 <input
                                     type="date"
                                     id="edit_retirada_data"
                                     class="form-control"
                                     v-model="formEditar.data"
-                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                             </div>
                             <div class="col-md-4">
                                 <label for="edit_retirada_periodo" class="form-label fw-bold small text-muted text-uppercase">
-                                    Período <span class="text-danger">*</span>
+                                    Período
                                 </label>
                                 <select
                                     id="edit_retirada_periodo"
                                     class="form-select"
                                     v-model="formEditar.periodo"
-                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                                     <option value="">Selecione o período...</option>
@@ -100,23 +98,17 @@
                             <label for="edit_retirada_bairro" class="form-label fw-bold small text-muted text-uppercase">
                                 Bairro / Local <span class="text-danger">*</span>
                             </label>
-                            <input
-                                list="listaBairrosRetirada"
+                            <select
                                 id="edit_retirada_bairro"
-                                class="form-control"
+                                class="form-select"
                                 v-model="formEditar.bairro"
-                                placeholder="Selecione ou digite o local de retirada..."
                                 required
                                 style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                             >
-                            <datalist id="listaBairrosRetirada">
+                                <option value="">Selecione o local de retirada...</option>
                                 <option value="Jacy">Jacy</option>
                                 <option value="Tiradentes">Tiradentes</option>
-                                <option v-for="bairro in dependencias.bairros" :key="bairro.id" :value="bairro.descricao"></option>
-                            </datalist>
-                            <span class="text-muted small mt-1 d-block">
-                                Você pode selecionar uma sugestão da lista ou digitar o nome do local.
-                            </span>
+                            </select>
                         </div>
                     </div>
                 </div>

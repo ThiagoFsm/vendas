@@ -167,6 +167,13 @@ export default {
             return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         },
 
+        calcularEstorno(valorTotal, valorAntecipado) {
+            const total = parseFloat(valorTotal) || 0;
+            const antecipado = parseFloat(valorAntecipado) || 0;
+            const diff = Number((antecipado - total).toFixed(2));
+            return diff > 0 ? diff : 0;
+        },
+
         async carregarDependencias() {
             try {
                 const endpoint = this.rota_dependencias || '/vendas/retiradas/dependencias';
@@ -207,6 +214,14 @@ export default {
             this.dadosModal = {};
         },
 
+        editarDesdeDetalhes() {
+            const retirada = this.dadosModal;
+            this.fecharModal();
+            if (retirada && retirada.id) {
+                this.abrirModalEditar(retirada);
+            }
+        },
+
         abrirModalEditar(retirada) {
             this.retiradaEditando = retirada;
             this.formEditar = {
@@ -229,15 +244,43 @@ export default {
         async salvarEdicaoRetirada() {
             if (!this.formEditar.id) return;
 
+            if (!this.formEditar.bairro || !this.formEditar.bairro.trim()) {
+                if (window.Toast) {
+                    window.Toast.fire({
+                        icon: 'warning',
+                        title: 'Por favor, informe o bairro/local da retirada.'
+                    });
+                }
+                return;
+            }
+
+            if (this.formEditar.realizada && this.retiradaEditando?.pedido) {
+                const pedido = this.retiradaEditando.pedido;
+                const produtos = Array.isArray(pedido.produtos) ? pedido.produtos : [];
+                const todosItensProntos = produtos.length > 0
+                    ? produtos.every(p => Boolean(p.pivot && p.pivot.produzido))
+                    : Boolean(pedido.produzido);
+
+                if (!pedido.produzido || !todosItensProntos) {
+                    if (window.Toast) {
+                        window.Toast.fire({
+                            icon: 'warning',
+                            title: 'Não é possível marcar como retirada: todos os itens do pedido precisam estar produzidos primeiro.'
+                        });
+                    }
+                    return;
+                }
+            }
+
             this.salvando = true;
             try {
                 const endpoint = `/vendas/retiradas/${this.formEditar.id}/update`;
                 const payload = {
-                    data: this.formEditar.data,
+                    data: this.formEditar.data || null,
                     periodo: this.formEditar.periodo || null,
                     horas: this.formEditar.horas || null,
                     realizada: !!this.formEditar.realizada,
-                    bairro: this.formEditar.bairro
+                    bairro: this.formEditar.bairro.trim()
                 };
 
                 const response = await axios.post(endpoint, payload);
@@ -266,7 +309,9 @@ export default {
 
                 this.fecharModalEditar();
             } catch (error) {
-                const msg = error.response?.data?.message || 'Erro ao atualizar dados da retirada.';
+                const erros = error.response?.data?.errors;
+                const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
+                const msg = primeiroErro || error.response?.data?.message || 'Erro ao atualizar dados da retirada.';
                 if (window.Toast) {
                     window.Toast.fire({
                         icon: 'error',
@@ -298,25 +343,25 @@ export default {
                         const endpoint = `/vendas/pedidos/${pedido_id}/pagar`;
                         const response = await axios.post(endpoint);
 
-                        if (window.Toast) {
-                            window.Toast.fire({
-                                icon: 'success',
-                                title: response?.data?.message || 'Pagamento confirmado!'
-                            });
-                        }
-
                         if (this.dadosModal?.pedido) {
+                            this.$set(this.dadosModal.pedido, 'valor_antecipado', this.dadosModal.pedido.valor_total);
                             this.$set(this.dadosModal.pedido, 'pago', true);
                             this.$set(this.dadosModal.pedido, 'valor_restante', 0);
                         }
 
                         const retiradaAtual = this.retiradas.find(r => r.pedido?.id === pedido_id);
                         if (retiradaAtual && retiradaAtual.pedido) {
+                            this.$set(retiradaAtual.pedido, 'valor_antecipado', retiradaAtual.pedido.valor_total);
                             this.$set(retiradaAtual.pedido, 'pago', true);
                             this.$set(retiradaAtual.pedido, 'valor_restante', 0);
                         }
 
-                        Swal.close();
+                        if (window.Toast) {
+                            window.Toast.fire({
+                                icon: 'success',
+                                title: response?.data?.message || 'Pagamento confirmado!'
+                            });
+                        }
                     } catch (error) {
                         if (window.Toast) {
                             window.Toast.fire({
@@ -349,13 +394,6 @@ export default {
                         const endpoint = `/vendas/pedidos/${pedido_id}/produzir`;
                         const response = await axios.post(endpoint);
 
-                        if (window.Toast) {
-                            window.Toast.fire({
-                                icon: 'success',
-                                title: response?.data?.message || 'Pedido marcado como feito!'
-                            });
-                        }
-
                         if (this.dadosModal?.pedido) {
                             this.$set(this.dadosModal.pedido, 'produzido', true);
                             if (Array.isArray(this.dadosModal.pedido.produtos)) {
@@ -370,9 +408,21 @@ export default {
                         const retiradaAtual = this.retiradas.find(r => r.pedido?.id === pedido_id);
                         if (retiradaAtual && retiradaAtual.pedido) {
                             this.$set(retiradaAtual.pedido, 'produzido', true);
+                            if (Array.isArray(retiradaAtual.pedido.produtos)) {
+                                retiradaAtual.pedido.produtos.forEach(p => {
+                                    if (p.pivot) {
+                                        this.$set(p.pivot, 'produzido', true);
+                                    }
+                                });
+                            }
                         }
 
-                        Swal.close();
+                        if (window.Toast) {
+                            window.Toast.fire({
+                                icon: 'success',
+                                title: response?.data?.message || 'Pedido marcado como feito!'
+                            });
+                        }
                     } catch (error) {
                         if (window.Toast) {
                             window.Toast.fire({

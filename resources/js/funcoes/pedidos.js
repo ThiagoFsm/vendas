@@ -10,10 +10,15 @@ export async function marcarComoFeito(pedido_id, produto_id, callback) {
         if (typeof callback === 'function') {
             callback();
         }
+
+        return true;
     } catch (error) {
         window.Toast.fire({
             icon: 'error',
-            title: `Não foi possível atualizar o pedido ${pedido_id}.`
+            title: `Não foi possível atualizar o pedido ${pedido_id}.`,
+            text: error?.response?.data?.message || '',
         });
+
+        return false;
     }
 }

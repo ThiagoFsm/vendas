@@ -31,9 +31,12 @@
                             <span class="text-muted small d-block">Entregador Responsável:</span>
                             <span class="fw-bold text-dark">@{{ dadosModal.entregador ? dadosModal.entregador.nome : 'Não informado' }}</span>
                         </div>
-                        <div class="col-md-6" v-if="tipoEntrega(dadosModal) === 'uber' && dadosModal.valor_uber">
+                        <div class="col-md-6" v-if="tipoEntrega(dadosModal) === 'uber'">
                             <span class="text-muted small d-block">Valor do Uber:</span>
-                            <span class="fw-bold text-success">@{{ formatarValor(dadosModal.valor_uber) }}</span>
+                            <span v-if="dadosModal.valor_uber && Number(dadosModal.valor_uber) > 0" class="fw-bold text-success">
+                                @{{ formatarValor(dadosModal.valor_uber) }}
+                            </span>
+                            <span v-else class="fw-bold text-muted">A definir</span>
                         </div>
                         <div class="col-md-6">
                             <span class="text-muted small d-block">Data da Entrega:</span>
@@ -82,10 +85,18 @@
                             <span class="text-dark">@{{ formatarValor(dadosModal.pedido.valor_antecipado) }}</span>
                         </div>
                         <div class="col-md-4">
-                            <span class="text-muted small d-block">Valor Restante:</span>
-                            <span class="fw-bold" :class="dadosModal.pedido.pago ? 'text-success' : 'text-danger'">
-                                @{{ formatarValor(dadosModal.pedido.valor_restante) }}
-                            </span>
+                            <template v-if="calcularEstorno(dadosModal.pedido.valor_total, dadosModal.pedido.valor_antecipado) > 0">
+                                <span class="text-muted small d-block">Troco / Estorno:</span>
+                                <span class="fw-bold text-primary">
+                                    @{{ formatarValor(calcularEstorno(dadosModal.pedido.valor_total, dadosModal.pedido.valor_antecipado)) }}
+                                </span>
+                            </template>
+                            <template v-else>
+                                <span class="text-muted small d-block">Valor Restante:</span>
+                                <span class="fw-bold" :class="dadosModal.pedido.pago ? 'text-success' : 'text-danger'">
+                                    @{{ formatarValor(dadosModal.pedido.valor_restante) }}
+                                </span>
+                            </template>
                         </div>
                         <div class="col-md-6">
                             <span class="text-muted small d-block">Status de Pagamento:</span>
@@ -130,9 +141,14 @@
                             <tr v-if="!dadosModal.pedido || !dadosModal.pedido.produtos || dadosModal.pedido.produtos.length === 0">
                                 <td colspan="5" class="py-3 text-muted">Nenhum produto encontrado neste pedido.</td>
                             </tr>
-                            <tr v-else v-for="produto in dadosModal.pedido.produtos" :key="produto.id">
+                            <tr v-else v-for="(produto, idx) in dadosModal.pedido.produtos" :key="produto.pivot && produto.pivot.id ? produto.pivot.id : (produto.id + '-' + idx)">
                                 <td class="fw-bold">@{{ produto.pivot?.quantidade || 1 }}</td>
-                                <td class="text-start">@{{ produto.tipo_produto ? produto.tipo_produto.descricao : '-' }}</td>
+                                <td class="text-start">
+                                    <span>@{{ produto.tipo_produto ? produto.tipo_produto.descricao : '-' }}</span>
+                                    <span v-if="produto.pivot && produto.pivot.pronta_entrega" class="badge bg-primary ms-2" style="font-size: 0.85rem;">
+                                        <i class="bi bi-lightning-charge-fill me-1"></i>Pronta entrega
+                                    </span>
+                                </td>
                                 <td>@{{ produto.sabor ? produto.sabor.descricao : '-' }}</td>
                                 <td>@{{ produto.tamanho ? produto.tamanho.descricao : '-' }}</td>
                                 <td>
@@ -164,7 +180,7 @@
             </div>
             <div v-else></div>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-sm btn-primary" @click.prevent="fecharModal(); abrirModalEditar(dadosModal);">
+                <button type="button" class="btn btn-sm btn-primary" @click.prevent="editarDesdeDetalhes">
                     <i class="bi bi-pencil-square me-1"></i> Editar Entrega
                 </button>
                 <button type="button" class="btn btn-fechar" @click="fecharModal">

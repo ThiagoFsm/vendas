@@ -58,7 +58,8 @@ class ProducaoService
      */
     public function filtarPedidos($sabor_id, $tamanho_id): Collection
     {
-        return Pedido::with([
+        return Pedido::where('ativo', true)
+            ->with([
             'cliente',
             // 1. FILTRA OS FILHOS: Para que só apareçam os produtos que batem com o filtro
             'produtos' => function ($query) use ($sabor_id, $tamanho_id) {
