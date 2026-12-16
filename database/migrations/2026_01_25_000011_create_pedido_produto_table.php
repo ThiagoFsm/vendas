@@ -19,6 +19,7 @@ class CreatePedidoProdutoTable extends Migration
             $table->unsignedBigInteger('produto_id');
             $table->integer('quantidade');
             $table->boolean('produzido')->default(false);
+            $table->boolean('pronta_entrega')->default(false);
 
             $table->foreign('pedido_id', 'pedido_produto_pedido_id_fk')->references('id')->on('pedidos')->onDelete('cascade');;
             $table->foreign('produto_id', 'pedido_produto_produto_id_fk')->references('id')->on('produtos')->onDelete('restrict');

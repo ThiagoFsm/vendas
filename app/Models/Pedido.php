@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property boolean $pago
  * @property string $entrega_retirada_type
  * @property int $entrega_retirada_id
- * @property int $ativo
+ * @property bool $ativo
  * @property boolean $produzido
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -63,6 +63,7 @@ class Pedido extends Model
     protected $casts = [
         'pago' => 'boolean',
         'produzido' => 'boolean',
+        'ativo' => 'boolean',
     ];
 
     public function entrega_retirada(): MorphTo
@@ -74,7 +75,7 @@ class Pedido extends Model
     public function produtos(): BelongsToMany
     {
         return $this->belongsToMany(Produto::class, 'pedido_produto', 'pedido_id', 'produto_id')
-                ->withPivot('quantidade', 'produzido');
+                ->withPivot('id', 'quantidade', 'produzido', 'pronta_entrega');
     }
 
     public function cliente(): BelongsTo

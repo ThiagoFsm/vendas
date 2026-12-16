@@ -16,7 +16,7 @@ class CreateRetiradasTable extends Migration
         Schema::create('retiradas', function (Blueprint $table) {
             $table->id();
             $table->string('bairro');
-            $table->date('data');
+            $table->date('data')->nullable();
             $table->string('periodo')->nullable();
             $table->time('horas')->nullable();
             $table->boolean('realizada')->default(false);

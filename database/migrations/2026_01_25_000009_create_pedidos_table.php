@@ -18,8 +18,8 @@ class CreatePedidosTable extends Migration
             $table->unsignedBigInteger('cliente_id');
             $table->integer('quantidade_itens');
             $table->decimal('valor_total', 10, 2);
-            $table->decimal('valor_antecipado', 10, 2)->nullable();
-            $table->decimal('valor_restante', 10, 2)->nullable();
+            $table->decimal('valor_antecipado', 10, 2)->default(0);
+            $table->decimal('valor_restante', 10, 2)->default(0);
             $table->boolean('pago')->default(false);
             $table->morphs('entrega_retirada');
             $table->boolean('ativo')->default(true);
