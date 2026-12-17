@@ -36,6 +36,7 @@ class ProdutoRequest extends FormRequest
             'tamanho_id' => 'required|integer|exists:tamanhos,id',
             'valor_produto' => 'required|numeric|min:0',
             'ativo' => 'sometimes|boolean',
+            'ativar_dependencias' => 'sometimes|boolean',
         ];
     }
 

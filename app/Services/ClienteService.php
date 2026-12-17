@@ -60,7 +60,7 @@ class ClienteService
             ->pluck('sabor')
             ->filter()
             ->unique('id')
-            ->sortBy('id')
+            ->sortBy('descricao', SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
         $dependencias['tamanhos'] = $produtosAtivos
             ->pluck('tamanho')

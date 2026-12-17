@@ -2,7 +2,7 @@
     import { marcarComoFeito } from '../../funcoes/pedidos';
     export default {
         name: "Pedidos",
-        props: ['rota_pedidos', 'rota_criar_cliente', 'rota_store'],
+        props: ['rota_pedidos', 'rota_criar_cliente', 'rota_store', 'vendedores_lista'],
         data() {
             return {
                 pedidos: [],
@@ -21,13 +21,21 @@
 
         computed: {
             vendedores() {
-                if (!this.pedidos || !Array.isArray(this.pedidos)) return [];
                 const mapa = new Map();
-                this.pedidos.forEach(p => {
-                    if (p.cliente && p.cliente.vendedor && p.cliente.vendedor.id) {
-                        mapa.set(p.cliente.vendedor.id, p.cliente.vendedor.nome);
-                    }
-                });
+                if (Array.isArray(this.vendedores_lista)) {
+                    this.vendedores_lista.forEach(v => {
+                        if (v && v.id) {
+                            mapa.set(v.id, v.nome);
+                        }
+                    });
+                }
+                if (Array.isArray(this.pedidos)) {
+                    this.pedidos.forEach(p => {
+                        if (p.cliente && p.cliente.vendedor && p.cliente.vendedor.id && !mapa.has(p.cliente.vendedor.id)) {
+                            mapa.set(p.cliente.vendedor.id, p.cliente.vendedor.nome);
+                        }
+                    });
+                }
                 return Array.from(mapa, ([id, nome]) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome));
             },
 

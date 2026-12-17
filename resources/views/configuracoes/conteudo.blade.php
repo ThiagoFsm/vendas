@@ -125,6 +125,14 @@
                                     Ao salvar, também serão ativados
                                     @{{ totalSaboresInativosPorTipo(tipo.id) }} sabor(es) vinculados.
                                 </div>
+                                <div
+                                    v-else-if="tipoAtivadoPorDependencia(tipo)"
+                                    class="config-item-meta"
+                                    style="color: #2e8b57 !important;"
+                                >
+                                    <i class="bi bi-diagram-3 me-1"></i>
+                                    Marcado como ativo por dependência de produto. Apenas as composições selecionadas serão ativadas.
+                                </div>
                             </div>
                         </div>
 
@@ -134,6 +142,7 @@
                                     type="checkbox"
                                     class="config-switch-input"
                                     v-model="tipo.ativo"
+                                    @change="aoAlterarAtivoTipo(tipo)"
                                 >
                                 <span class="config-switch-track"></span>
                                 <span class="config-status-label" :class="tipo.ativo ? 'is-ativo' : 'is-inativo'">
@@ -186,6 +195,7 @@
                                     type="checkbox"
                                     class="config-switch-input"
                                     v-model="produto.ativo"
+                                    @change="aoAlterarAtivoProduto(produto)"
                                 >
                                 <span class="config-switch-track"></span>
                                 <span class="config-status-label" :class="produto.ativo ? 'is-ativo' : 'is-inativo'">
@@ -356,45 +366,32 @@
 
                 <!-- ABA 6: Bairros -->
                 <div v-if="abaAtiva === 'bairros'" class="config-items-list">
-                    <div v-if="bairrosFiltrados.length === 0" class="text-center py-5 text-muted">
-                        Nenhum bairro encontrado.
-                    </div>
-
-                    <div
-                        v-for="bairro in bairrosFiltrados"
-                        :key="bairro.id"
-                        class="config-item-card"
-                    >
-                        <div class="config-item-left">
-                            <span class="config-item-grip" aria-hidden="true">
-                                <svg width="14" height="22" viewBox="0 0 14 22" fill="currentColor">
-                                    <circle cx="3.5" cy="4" r="1.8" />
-                                    <circle cx="10.5" cy="4" r="1.8" />
-                                    <circle cx="3.5" cy="11" r="1.8" />
-                                    <circle cx="10.5" cy="11" r="1.8" />
-                                    <circle cx="3.5" cy="18" r="1.8" />
-                                    <circle cx="10.5" cy="18" r="1.8" />
-                                </svg>
-                            </span>
-                            <div class="config-item-info">
-                                <div class="config-item-name">@{{ bairro.descricao }}</div>
-                                <div class="config-item-meta">
-                                    @{{ bairro.entregas_count || 0 }} entrega(s) vinculada(s)
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="config-item-right">
-                            <span class="badge bg-light text-secondary border px-2 py-1">
-                                Disponível no Uber
-                            </span>
-                        </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle table-bordered-custom mb-0">
+                            <thead>
+                            <tr>
+                                <th class="text-center" style="width: 90px;">#</th>
+                                <th class="text-start">Bairro</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr v-if="bairrosFiltrados.length === 0">
+                                <td colspan="2" class="text-center py-4 text-muted">
+                                    Nenhum bairro encontrado.
+                                </td>
+                            </tr>
+                            <tr v-else v-for="(bairro, index) in bairrosFiltrados" :key="bairro.id">
+                                <td class="text-center text-muted">@{{ index + 1 }}</td>
+                                <td class="text-start">@{{ bairro.descricao }}</td>
+                            </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </template>
 
             <!-- Rodapé com Botão Salvar Alterações -->
-            <div class="config-panel-footer">
+            <div v-if="abaAtiva !== 'bairros' || totalAlteracoesPendentes > 0" class="config-panel-footer">
                 <span v-if="totalAlteracoesPendentes > 0" class="text-muted small">
                     @{{ totalAlteracoesPendentes }} alteração(ões) pendente(s)
                 </span>
@@ -414,4 +411,7 @@
 
     <!-- Modal de Novo Item -->
     @include('configuracoes.partials.modalNovoItem')
+
+    <!-- Modal de Confirmação de Dependências Inativas -->
+    @include('partials.modalAtivarDependencias')
 </div>

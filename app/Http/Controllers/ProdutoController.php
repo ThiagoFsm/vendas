@@ -7,12 +7,19 @@ use App\Models\Produto;
 use App\Models\Sabor;
 use App\Models\Tamanho;
 use App\Models\TipoProduto;
+use App\Services\CatalogoDependenciaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class ProdutoController extends Controller
 {
+    public function __construct(
+        private readonly CatalogoDependenciaService $catalogoDependenciaService
+    ) {
+    }
     /**
      * @param Request $request
      * @return View|JsonResponse
@@ -47,20 +54,57 @@ class ProdutoController extends Controller
     /**
      * @param ProdutoRequest $request
      * @return JsonResponse
+     *
+     * @throws Throwable
      */
     public function store(ProdutoRequest $request): JsonResponse
     {
         $dados = $request->validated();
+        $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
+        unset($dados['ativar_dependencias']);
+
         if (!isset($dados['ativo'])) {
             $dados['ativo'] = true;
         }
 
-        $produto = Produto::create($dados);
+        $dependenciasInativas = [];
+        if ((bool) $dados['ativo']) {
+            $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+                (int) $dados['tipo_produto_id'],
+                (int) $dados['sabor_id'],
+                (int) $dados['tamanho_id']
+            );
+
+            if ($dependenciasInativas !== [] && !$ativarDependencias) {
+                return response()->json([
+                    'message' => 'Este produto possui dependências inativas. Deseja ativá-las também?',
+                    'requer_ativacao_dependencias' => true,
+                    'dependencias_inativas' => $dependenciasInativas,
+                ], 422);
+            }
+        }
+
+        $dependenciasAtivadas = ['tipo_produtos' => 0, 'sabores' => 0, 'tamanhos' => 0];
+
+        $produto = DB::transaction(function () use ($dados, $dependenciasInativas, &$dependenciasAtivadas): Produto {
+            if ($dependenciasInativas !== []) {
+                $dependenciasAtivadas = $this->catalogoDependenciaService->ativarDependencias($dependenciasInativas);
+            }
+
+            return Produto::create($dados);
+        });
+
         $produto->load(['tipoProduto', 'sabor', 'tamanho']);
 
+        $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($dependenciasAtivadas);
+        $mensagem = $resumoDependencias !== ''
+            ? "Produto cadastrado com sucesso! Também foram ativados: {$resumoDependencias}."
+            : 'Produto cadastrado com sucesso!';
+
         return response()->json([
-            'message' => 'Produto cadastrado com sucesso!',
+            'message' => $mensagem,
             'produto' => $produto,
+            'dependencias_ativadas' => $dependenciasAtivadas,
         ], 201);
     }
 
@@ -77,53 +121,142 @@ class ProdutoController extends Controller
      * @param ProdutoRequest $request
      * @param Produto $produto
      * @return JsonResponse
+     *
+     * @throws Throwable
      */
     public function update(ProdutoRequest $request, Produto $produto): JsonResponse
     {
         $dados = $request->validated();
-        $produto->update($dados);
+        $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
+        unset($dados['ativar_dependencias']);
+
+        $ficaraAtivo = array_key_exists('ativo', $dados)
+            ? (bool) $dados['ativo']
+            : (bool) $produto->ativo;
+
+        $dependenciasInativas = [];
+        if ($ficaraAtivo) {
+            $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+                (int) $dados['tipo_produto_id'],
+                (int) $dados['sabor_id'],
+                (int) $dados['tamanho_id']
+            );
+
+            if ($dependenciasInativas !== [] && !$ativarDependencias) {
+                return response()->json([
+                    'message' => 'Este produto possui dependências inativas. Deseja ativá-las também?',
+                    'requer_ativacao_dependencias' => true,
+                    'dependencias_inativas' => $dependenciasInativas,
+                ], 422);
+            }
+        }
+
+        $dependenciasAtivadas = ['tipo_produtos' => 0, 'sabores' => 0, 'tamanhos' => 0];
+
+        DB::transaction(function () use ($produto, $dados, $dependenciasInativas, &$dependenciasAtivadas): void {
+            if ($dependenciasInativas !== []) {
+                $dependenciasAtivadas = $this->catalogoDependenciaService->ativarDependencias($dependenciasInativas);
+            }
+
+            $produto->update($dados);
+        });
+
         $produto->load(['tipoProduto', 'sabor', 'tamanho']);
 
+        $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($dependenciasAtivadas);
+        $mensagem = $resumoDependencias !== ''
+            ? "Produto atualizado com sucesso! Também foram ativados: {$resumoDependencias}."
+            : 'Produto atualizado com sucesso!';
+
         return response()->json([
-            'message' => 'Produto atualizado com sucesso!',
+            'message' => $mensagem,
             'produto' => $produto,
+            'dependencias_ativadas' => $dependenciasAtivadas,
         ]);
     }
 
     /**
      * Alterna o status ativo/inativo do produto
      *
+     * @param Request $request
      * @param Produto $produto
      * @return JsonResponse
+     *
+     * @throws Throwable
      */
-    public function toggleAtivo(Produto $produto): JsonResponse
+    public function toggleAtivo(Request $request, Produto $produto): JsonResponse
     {
-        $produto->ativo = !$produto->ativo;
-        $produto->save();
+        $ativando = !$produto->ativo;
+        $ativarDependencias = $request->boolean('ativar_dependencias');
+        $dependenciasInativas = [];
+
+        if ($ativando) {
+            $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+                (int) $produto->tipo_produto_id,
+                (int) $produto->sabor_id,
+                (int) $produto->tamanho_id
+            );
+
+            if ($dependenciasInativas !== [] && !$ativarDependencias) {
+                return response()->json([
+                    'message' => 'Este produto possui dependências inativas. Deseja ativá-las também?',
+                    'requer_ativacao_dependencias' => true,
+                    'dependencias_inativas' => $dependenciasInativas,
+                ], 422);
+            }
+        }
+
+        $dependenciasAtivadas = ['tipo_produtos' => 0, 'sabores' => 0, 'tamanhos' => 0];
+
+        DB::transaction(function () use ($produto, $ativando, $dependenciasInativas, &$dependenciasAtivadas): void {
+            if ($ativando && $dependenciasInativas !== []) {
+                $dependenciasAtivadas = $this->catalogoDependenciaService->ativarDependencias($dependenciasInativas);
+            }
+
+            $produto->ativo = $ativando;
+            $produto->save();
+        });
+
+        $produto->load(['tipoProduto', 'sabor', 'tamanho']);
 
         $status = $produto->ativo ? 'ativado' : 'desativado';
+        $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($dependenciasAtivadas);
+        $mensagem = $resumoDependencias !== ''
+            ? "Produto {$status} com sucesso! Também foram ativados: {$resumoDependencias}."
+            : "Produto {$status} com sucesso!";
 
         return response()->json([
-            'message' => "Produto {$status} com sucesso!",
+            'message' => $mensagem,
             'ativo'   => $produto->ativo,
+            'produto' => $produto,
+            'dependencias_ativadas' => $dependenciasAtivadas,
         ]);
     }
 
     /**
-     * Exclui o produto ou o inativa caso já esteja vinculado a pedidos
+     * Exclui o produto ou o inativa caso já esteja vinculado a pedidos ou itens à pronta entrega
      *
      * @param Produto $produto
      * @return JsonResponse
      */
     public function destroy(Produto $produto): JsonResponse
     {
-        // Se possui pedidos vinculados, desativa para não quebrar integridade referencial
-        if ($produto->pedidos()->exists()) {
+        $possuiPedidos = $produto->pedidos()->exists();
+        $possuiProntaEntrega = $produto->prontaEntregas()->exists();
+
+        // Se possui vínculos em pedidos ou pronta entrega, desativa para manter integridade referencial
+        if ($possuiPedidos || $possuiProntaEntrega) {
             $produto->ativo = false;
             $produto->save();
 
+            $mensagem = match (true) {
+                $possuiPedidos && $possuiProntaEntrega => 'O produto possui pedidos e itens à pronta entrega vinculados e foi desativado em vez de excluído.',
+                $possuiPedidos => 'O produto possui pedidos vinculados e foi desativado em vez de excluído.',
+                default => 'O produto possui itens à pronta entrega vinculados e foi desativado em vez de excluído.',
+            };
+
             return response()->json([
-                'message' => 'O produto possui pedidos vinculados e foi desativado em vez de excluído.',
+                'message' => $mensagem,
                 'action'  => 'deactivated',
             ]);
         }

@@ -78,10 +78,18 @@
     transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
     position: relative;
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
 
     &:hover:not(.active) {
         background-color: rgba(255, 255, 255, 0.55);
         color: #111827;
+    }
+
+    &.is-inativo:not(.active) {
+        color: #4b5563;
     }
 
     &.active {
@@ -92,6 +100,11 @@
         border-top-right-radius: 0;
         border-bottom-right-radius: 0;
     }
+}
+
+.producao-tab-label {
+    min-width: 0;
+    word-break: break-word;
 }
 
 .producao-panel {
@@ -170,6 +183,35 @@
         opacity: 0.7;
         cursor: wait;
     }
+
+    &.is-inativo {
+        border-style: dashed;
+        border-color: #9ca3af;
+        background-color: #f3f4f6;
+        color: #374151;
+
+        &:hover:not(:disabled) {
+            background-color: #4b5563;
+            color: #ffffff;
+            border-color: #374151;
+            box-shadow: 0 4px 12px rgba(55, 65, 81, 0.2);
+
+            .producao-inativo-tag {
+                background-color: rgba(255, 255, 255, 0.2);
+                color: #ffffff;
+            }
+        }
+    }
+}
+
+.producao-inativo-tag {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background-color: #e5e7eb;
+    color: #4b5563;
+    transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .producao-empty-state {

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Pedido> $pedidos
  * @property-read int|null $pedidos_count
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\ProntaEntrega> $prontaEntregas
+ * @property-read int|null $pronta_entregas_count
  * @property-read \App\Models\Sabor $sabor
  * @property-read \App\Models\Tamanho $tamanho
  * @property-read \App\Models\TipoProduto $tipoProduto
@@ -72,5 +75,10 @@ class Produto extends Model
     {
         return $this->belongsToMany(Pedido::class, 'pedido_produto', 'produto_id', 'pedido_id')
             ->withPivot('quantidade', 'produzido');
+    }
+
+    public function prontaEntregas(): HasMany
+    {
+        return $this->hasMany(ProntaEntrega::class, 'produto_id', 'id');
     }
 }

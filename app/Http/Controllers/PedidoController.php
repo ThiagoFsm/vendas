@@ -6,6 +6,7 @@ use App\Http\Requests\PedidosRequest;
 use App\Models\Cliente;
 use App\Models\Pedido;
 use App\Models\Retirada;
+use App\Models\Vendedor;
 use App\Services\PedidoService;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +36,9 @@ class PedidoController extends Controller
             return response()->json($pedidos);
         }
 
-        return view('pedidos.index');
+        $vendedores = Vendedor::orderBy('nome')->get(['id', 'nome']);
+
+        return view('pedidos.index', compact('vendedores'));
     }
 
     /**

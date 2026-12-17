@@ -7,6 +7,7 @@ use App\Models\Produto;
 use App\Models\Sabor;
 use App\Models\Tamanho;
 use App\Models\TipoProduto;
+use App\Services\CatalogoDependenciaService;
 use Database\Seeders\BairrosSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,10 @@ use Throwable;
 
 class ConfiguracaoController extends Controller
 {
+    public function __construct(
+        private readonly CatalogoDependenciaService $catalogoDependenciaService
+    ) {
+    }
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax() || $request->wantsJson()) {
@@ -50,9 +55,69 @@ class ConfiguracaoController extends Controller
             'produtos.*.id' => 'required|integer|exists:produtos,id',
             'produtos.*.ativo' => 'sometimes|boolean',
             'produtos.*.valor_produto' => 'sometimes|nullable',
+
+            'ativar_dependencias' => 'sometimes|boolean',
+            'tipos_sem_cascata_sabores' => 'sometimes|array',
+            'tipos_sem_cascata_sabores.*' => 'integer|exists:tipo_produtos,id',
         ]);
 
-        $resumoCascata = DB::transaction(function () use ($dados): array {
+        $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
+        $tiposSemCascataSabores = array_map('intval', $dados['tipos_sem_cascata_sabores'] ?? []);
+
+        $overrides = [
+            'tipo_produto' => [],
+            'sabor' => [],
+            'tamanho' => [],
+        ];
+
+        foreach ($dados['tipoProdutos'] ?? [] as $item) {
+            $overrides['tipo_produto'][(int) $item['id']] = (bool) $item['ativo'];
+        }
+        foreach ($dados['sabores'] ?? [] as $item) {
+            $overrides['sabor'][(int) $item['id']] = (bool) $item['ativo'];
+        }
+        foreach ($dados['tamanhos'] ?? [] as $item) {
+            $overrides['tamanho'][(int) $item['id']] = (bool) $item['ativo'];
+        }
+
+        $produtosAtivadosIds = [];
+        foreach ($dados['produtos'] ?? [] as $item) {
+            if (array_key_exists('ativo', $item) && (bool) $item['ativo']) {
+                $produtosAtivadosIds[] = (int) $item['id'];
+            }
+        }
+
+        $dependenciasInativasMapa = [];
+        if ($produtosAtivadosIds !== []) {
+            $produtosAtivados = Produto::query()
+                ->whereIn('id', $produtosAtivadosIds)
+                ->get(['id', 'tipo_produto_id', 'sabor_id', 'tamanho_id']);
+
+            foreach ($produtosAtivados as $produto) {
+                $inativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+                    (int) $produto->tipo_produto_id,
+                    (int) $produto->sabor_id,
+                    (int) $produto->tamanho_id,
+                    $overrides
+                );
+
+                foreach ($inativas as $dep) {
+                    $dependenciasInativasMapa["{$dep['chave']}:{$dep['id']}"] = $dep;
+                }
+            }
+        }
+
+        $dependenciasInativas = array_values($dependenciasInativasMapa);
+
+        if ($dependenciasInativas !== [] && !$ativarDependencias) {
+            return response()->json([
+                'message' => 'Existem produtos sendo ativados com dependências inativas. Deseja ativá-las também?',
+                'requer_ativacao_dependencias' => true,
+                'dependencias_inativas' => $dependenciasInativas,
+            ], 422);
+        }
+
+        $resumoCascata = DB::transaction(function () use ($dados, $tiposSemCascataSabores, $dependenciasInativas, $produtosAtivadosIds): array {
             foreach ($dados['produtos'] ?? [] as $item) {
                 $atualizacao = [];
 
@@ -113,7 +178,9 @@ class ConfiguracaoController extends Controller
                     ->update(['ativo' => $ativo]);
 
                 if ($ativo) {
-                    $tiposAtivadosIds[] = (int) $item['id'];
+                    if (!in_array((int) $item['id'], $tiposSemCascataSabores, true)) {
+                        $tiposAtivadosIds[] = (int) $item['id'];
+                    }
                 } else {
                     $tiposInativadosIds[] = (int) $item['id'];
                 }
@@ -124,11 +191,24 @@ class ConfiguracaoController extends Controller
             $produtosInativadosPorSabor = $this->inativarProdutosPorSabores($saboresInativadosIds);
             $produtosInativadosPorTamanho = $this->inativarProdutosPorTamanhos($tamanhosInativadosIds);
 
+            $dependenciasAtivadas = ['tipo_produtos' => 0, 'sabores' => 0, 'tamanhos' => 0];
+            if ($dependenciasInativas !== []) {
+                $dependenciasAtivadas = $this->catalogoDependenciaService->ativarDependencias($dependenciasInativas);
+
+                if ($produtosAtivadosIds !== []) {
+                    Produto::query()
+                        ->whereIn('id', $produtosAtivadosIds)
+                        ->where('ativo', false)
+                        ->update(['ativo' => true]);
+                }
+            }
+
             return [
                 'produtos_inativados' => $cascataTipos['produtos'] + $produtosInativadosPorSabor + $produtosInativadosPorTamanho,
                 'sabores_inativados' => $cascataTipos['sabores'],
                 'tamanhos_inativados' => $cascataTipos['tamanhos'],
                 'sabores_ativados' => $saboresAtivadosPorTipos,
+                'dependencias_ativadas' => $dependenciasAtivadas,
             ];
         });
 
@@ -151,6 +231,11 @@ class ConfiguracaoController extends Controller
 
         if ($resumoCascata['sabores_ativados'] > 0) {
             $mensagensExtras[] = "ativados {$resumoCascata['sabores_ativados']} sabor(es) vinculados";
+        }
+
+        $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($resumoCascata['dependencias_ativadas']);
+        if ($resumoDependencias !== '') {
+            $mensagensExtras[] = "ativadas as dependências ({$resumoDependencias})";
         }
 
         $mensagem = $mensagensExtras !== []
@@ -189,6 +274,7 @@ class ConfiguracaoController extends Controller
                 'tamanho_id' => 'required|integer|exists:tamanhos,id',
                 'valor_produto' => 'required|numeric|min:0',
                 'ativo' => 'sometimes|boolean',
+                'ativar_dependencias' => 'sometimes|boolean',
             ], [
                 'tipo_produto_id.required' => 'Selecione o tipo de produto.',
                 'sabor_id.required' => 'Selecione o sabor.',
@@ -198,7 +284,9 @@ class ConfiguracaoController extends Controller
                 'valor_produto.min' => 'O valor não pode ser negativo.',
             ]);
 
-            $validado['ativo'] = $validado['ativo'] ?? true;
+            $ativarDependencias = (bool) ($validado['ativar_dependencias'] ?? false);
+            unset($validado['ativar_dependencias']);
+            $validado['ativo'] = (bool) ($validado['ativo'] ?? true);
 
             $produtoDuplicado = Produto::query()
                 ->where('tipo_produto_id', (int) $validado['tipo_produto_id'])
@@ -212,12 +300,44 @@ class ConfiguracaoController extends Controller
                 ], 422);
             }
 
-            $produto = Produto::create($validado);
+            $dependenciasInativas = [];
+            if ($validado['ativo']) {
+                $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+                    (int) $validado['tipo_produto_id'],
+                    (int) $validado['sabor_id'],
+                    (int) $validado['tamanho_id']
+                );
+
+                if ($dependenciasInativas !== [] && !$ativarDependencias) {
+                    return response()->json([
+                        'message' => 'Este produto possui dependências inativas. Deseja ativá-las também?',
+                        'requer_ativacao_dependencias' => true,
+                        'dependencias_inativas' => $dependenciasInativas,
+                    ], 422);
+                }
+            }
+
+            $dependenciasAtivadas = ['tipo_produtos' => 0, 'sabores' => 0, 'tamanhos' => 0];
+
+            $produto = DB::transaction(function () use ($validado, $dependenciasInativas, &$dependenciasAtivadas): Produto {
+                if ($dependenciasInativas !== []) {
+                    $dependenciasAtivadas = $this->catalogoDependenciaService->ativarDependencias($dependenciasInativas);
+                }
+
+                return Produto::create($validado);
+            });
+
             $produto->load(['tipoProduto', 'sabor', 'tamanho']);
 
+            $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($dependenciasAtivadas);
+            $mensagem = $resumoDependencias !== ''
+                ? "Produto cadastrado com sucesso! Também foram ativados: {$resumoDependencias}."
+                : 'Produto cadastrado com sucesso!';
+
             return response()->json([
-                'message' => 'Produto cadastrado com sucesso!',
+                'message' => $mensagem,
                 'item' => $produto,
+                'dependencias_ativadas' => $dependenciasAtivadas,
                 'dados' => $this->carregarDadosCatalogo(),
             ], 201);
         }

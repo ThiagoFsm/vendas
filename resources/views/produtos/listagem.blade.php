@@ -170,4 +170,7 @@
 
     <!-- Modal de Cadastro / Edição -->
     @include('produtos.partials.modalProduto')
+
+    <!-- Modal de Confirmação de Dependências Inativas -->
+    @include('partials.modalAtivarDependencias')
 </div>
