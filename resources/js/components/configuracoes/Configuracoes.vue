@@ -79,12 +79,29 @@ export default {
                 dependencias: [],
                 onConfirmar: null,
                 onCancelar: null
+            },
+
+            permitirSaidaSemConfirmacao: false,
+
+            modalConfirmarValores: {
+                aberto: false,
+                salvando: false,
+                tipo: null,
+                destinoUrl: null,
+                destinoAba: null
             }
         };
     },
 
     async mounted() {
+        document.addEventListener('click', this.aoClicarLinkNavegacao, true);
+        window.addEventListener('beforeunload', this.aoAntesDeSairDaPagina);
         await this.carregarDados();
+    },
+
+    beforeDestroy() {
+        document.removeEventListener('click', this.aoClicarLinkNavegacao, true);
+        window.removeEventListener('beforeunload', this.aoAntesDeSairDaPagina);
     },
 
     computed: {
@@ -176,6 +193,31 @@ export default {
         totalAlteracoesPendentes() {
             const p = this.alteracoesPendentes;
             return p.tipoProdutos.length + p.sabores.length + p.tamanhos.length + p.produtos.length;
+        },
+
+        valoresAlterados() {
+            const alterados = [];
+
+            this.produtos.forEach(item => {
+                const original = this.snapshotOriginal.produtos[item.id];
+                if (!original) return;
+
+                const valorAtual = this.parseValor(item.valor_editavel);
+                if (valorAtual !== null && Math.abs(valorAtual - original.valor) > 0.001) {
+                    alterados.push({
+                        id: item.id,
+                        sabor: item.sabor?.descricao || 'Sem sabor',
+                        tamanho: item.tamanho?.descricao || '',
+                        tipo: item.tipo_produto?.descricao || '',
+                        valorOriginal: original.valor,
+                        valorOriginalFormatado: this.formatarValor(original.valor),
+                        valorNovo: valorAtual,
+                        valorNovoFormatado: this.formatarValor(valorAtual)
+                    });
+                }
+            });
+
+            return alterados;
         }
     },
 
@@ -209,10 +251,174 @@ export default {
             return Number.isNaN(numero) ? null : numero;
         },
 
-        selecionarAba(abaId) {
+        valorProdutoFoiAlterado(produto) {
+            const original = this.snapshotOriginal.produtos[produto.id];
+            if (!original) return false;
+
+            const valorAtual = this.parseValor(produto.valor_editavel);
+            return valorAtual !== null && Math.abs(valorAtual - original.valor) > 0.001;
+        },
+
+        aplicarTrocaAba(abaId) {
             this.abaAtiva = abaId;
             this.termoBusca = '';
             this.filtroTipoProduto = '';
+        },
+
+        selecionarAba(abaId) {
+            if (abaId === this.abaAtiva) return;
+
+            if (this.abaAtiva === 'valores' && this.valoresAlterados.length > 0) {
+                this.abrirModalConfirmarValores({
+                    tipo: 'aba',
+                    destinoAba: abaId
+                });
+                return;
+            }
+
+            this.aplicarTrocaAba(abaId);
+        },
+
+        descartarAlteracoesValores() {
+            this.produtos.forEach(item => {
+                const original = this.snapshotOriginal.produtos[item.id];
+                if (!original) return;
+
+                this.$set(item, 'valor_editavel', this.formatarValor(original.valor));
+            });
+        },
+
+        cancelarAlteracoes() {
+            this.tipoProdutos.forEach(item => {
+                if (Object.prototype.hasOwnProperty.call(this.snapshotOriginal.tipoProdutos, item.id)) {
+                    this.$set(item, 'ativo', Boolean(this.snapshotOriginal.tipoProdutos[item.id]));
+                }
+            });
+
+            this.sabores.forEach(item => {
+                if (Object.prototype.hasOwnProperty.call(this.snapshotOriginal.sabores, item.id)) {
+                    this.$set(item, 'ativo', Boolean(this.snapshotOriginal.sabores[item.id]));
+                }
+            });
+
+            this.tamanhos.forEach(item => {
+                if (Object.prototype.hasOwnProperty.call(this.snapshotOriginal.tamanhos, item.id)) {
+                    this.$set(item, 'ativo', Boolean(this.snapshotOriginal.tamanhos[item.id]));
+                }
+            });
+
+            this.produtos.forEach(item => {
+                const original = this.snapshotOriginal.produtos[item.id];
+                if (!original) return;
+
+                this.$set(item, 'ativo', Boolean(original.ativo));
+                this.$set(item, 'valor_editavel', this.formatarValor(original.valor));
+            });
+
+            this.tiposAtivadosPorDependencia = [];
+
+            window.Toast.fire({
+                icon: 'info',
+                title: 'Alterações descartadas.'
+            });
+        },
+
+        abrirModalConfirmarValores({ tipo, destinoUrl = null, destinoAba = null }) {
+            this.modalConfirmarValores = {
+                aberto: true,
+                salvando: false,
+                tipo,
+                destinoUrl,
+                destinoAba
+            };
+        },
+
+        fecharModalConfirmarValores() {
+            if (this.modalConfirmarValores.salvando) return;
+
+            this.modalConfirmarValores = {
+                aberto: false,
+                salvando: false,
+                tipo: null,
+                destinoUrl: null,
+                destinoAba: null
+            };
+        },
+
+        confirmarDescartarValoresESair() {
+            if (this.modalConfirmarValores.salvando) return;
+
+            const { tipo, destinoUrl, destinoAba } = this.modalConfirmarValores;
+            this.descartarAlteracoesValores();
+            this.fecharModalConfirmarValores();
+
+            if (tipo === 'aba' && destinoAba) {
+                this.aplicarTrocaAba(destinoAba);
+            } else if (tipo === 'pagina' && destinoUrl) {
+                this.permitirSaidaSemConfirmacao = true;
+                window.location.href = destinoUrl;
+            }
+        },
+
+        async confirmarSalvarValoresESair() {
+            if (this.modalConfirmarValores.salvando) return;
+
+            const { tipo, destinoUrl, destinoAba } = this.modalConfirmarValores;
+            this.modalConfirmarValores.salvando = true;
+
+            const salvo = await this.salvarAlteracoes();
+
+            this.modalConfirmarValores.salvando = false;
+            this.fecharModalConfirmarValores();
+
+            if (!salvo) {
+                return;
+            }
+
+            if (tipo === 'aba' && destinoAba) {
+                this.aplicarTrocaAba(destinoAba);
+            } else if (tipo === 'pagina' && destinoUrl) {
+                this.permitirSaidaSemConfirmacao = true;
+                window.location.href = destinoUrl;
+            }
+        },
+
+        aoClicarLinkNavegacao(event) {
+            if (this.permitirSaidaSemConfirmacao || this.valoresAlterados.length === 0 || this.modalConfirmarValores.aberto) {
+                return;
+            }
+
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+            }
+
+            const link = event.target?.closest ? event.target.closest('a[href]') : null;
+            if (!link) return;
+
+            const href = link.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+            if (link.target && link.target !== '_self') return;
+            if (link.hasAttribute('download')) return;
+
+            const destino = new URL(link.href, window.location.href);
+            if (destino.href === window.location.href) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            this.abrirModalConfirmarValores({
+                tipo: 'pagina',
+                destinoUrl: destino.href
+            });
+        },
+
+        aoAntesDeSairDaPagina(event) {
+            if (this.permitirSaidaSemConfirmacao || this.valoresAlterados.length === 0) {
+                return;
+            }
+
+            event.preventDefault();
+            event.returnValue = '';
         },
 
         tipoSeraInativado(tipo) {
@@ -536,7 +742,7 @@ export default {
                     icon: 'info',
                     title: 'Nenhuma alteração pendente para salvar.'
                 });
-                return;
+                return false;
             }
 
             if (!forcarAtivacao) {
@@ -569,7 +775,7 @@ export default {
                         dependencias: listaInativas,
                         onConfirmar: () => this.salvarAlteracoes(true)
                     });
-                    return;
+                    return false;
                 }
             }
 
@@ -591,6 +797,7 @@ export default {
                     icon: 'success',
                     title: response.data?.message || 'Alterações salvas com sucesso!'
                 });
+                return true;
             } catch (error) {
                 if (error.response?.status === 422 && error.response?.data?.requer_ativacao_dependencias) {
                     this.abrirModalDependencias({
@@ -598,7 +805,7 @@ export default {
                         dependencias: error.response.data.dependencias_inativas || [],
                         onConfirmar: () => this.salvarAlteracoes(true)
                     });
-                    return;
+                    return false;
                 }
 
                 const msg = error.response?.data?.message || 'Erro ao salvar as alterações.';
@@ -606,6 +813,7 @@ export default {
                     icon: 'error',
                     title: msg
                 });
+                return false;
             } finally {
                 this.salvando = false;
             }

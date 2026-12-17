@@ -114,7 +114,8 @@
                                 type="text"
                                 id="novo_produto_valor"
                                 class="form-control"
-                                v-model="novoItem.valor_produto"
+                                v-model.lazy="novoItem.valor_produto"
+                                v-money="$dinheiro"
                                 placeholder="0,00"
                                 required
                                 style="border-radius: 0 8px 8px 0; border: 1.5px solid #d1d5db; height: 48px;"

@@ -82,6 +82,7 @@
                             class="form-control"
                             v-model="form.valor_produto"
                             placeholder="0,00"
+                            v-money="$dinheiro"
                             required
                             style="border-radius: 0 8px 8px 0; border: 1.5px solid #d1d5db; height: 48px;"
                         >

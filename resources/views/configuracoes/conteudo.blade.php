@@ -322,7 +322,7 @@
                         v-for="produto in produtosFiltrados"
                         :key="produto.id"
                         class="config-item-card"
-                        :class="{ 'is-inativo': !produto.ativo }"
+                        :class="{ 'is-inativo': !produto.ativo, 'is-alterado': valorProdutoFoiAlterado(produto) }"
                     >
                         <div class="config-item-left">
                             <span class="config-item-grip" aria-hidden="true">
@@ -356,7 +356,8 @@
                                 <input
                                     type="text"
                                     class="form-control"
-                                    v-model="produto.valor_editavel"
+                                    v-model.lazy="produto.valor_editavel"
+                                    v-money="$dinheiro"
                                     placeholder="0,00"
                                 >
                             </div>
@@ -390,11 +391,21 @@
                 </div>
             </template>
 
-            <!-- Rodapé com Botão Salvar Alterações -->
+            <!-- Rodapé com Botões Cancelar e Salvar Alterações -->
             <div v-if="abaAtiva !== 'bairros' || totalAlteracoesPendentes > 0" class="config-panel-footer">
                 <span v-if="totalAlteracoesPendentes > 0" class="text-muted small">
                     @{{ totalAlteracoesPendentes }} alteração(ões) pendente(s)
                 </span>
+                <button
+                    v-if="totalAlteracoesPendentes > 0"
+                    type="button"
+                    class="btn-fechar"
+                    :disabled="salvando || carregando"
+                    @click.prevent="cancelarAlteracoes"
+                >
+                    <i class="bi bi-x-circle"></i>
+                    <span>Cancelar</span>
+                </button>
                 <button
                     type="button"
                     class="btn-salvar-config"
@@ -414,4 +425,7 @@
 
     <!-- Modal de Confirmação de Dependências Inativas -->
     @include('partials.modalAtivarDependencias')
+
+    <!-- Modal de Confirmação de Alterações de Valores -->
+    @include('configuracoes.partials.modalConfirmarValores')
 </div>
