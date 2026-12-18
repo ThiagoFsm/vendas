@@ -179,11 +179,11 @@ class PedidoService
         if ($diferenca <= 0.00) {
             $pedido['pago'] = true;
             $pedido['valor_restante'] = 0.00;
-            $pedido['estorno'] = round(abs($diferenca), 2);
+            $pedido['troco'] = round(abs($diferenca), 2);
         } else {
             $pedido['pago'] = false;
             $pedido['valor_restante'] = $diferenca;
-            $pedido['estorno'] = 0.00;
+            $pedido['troco'] = 0.00;
         }
 
         return $pedido;
@@ -391,7 +391,7 @@ class PedidoService
         }
 
         $pedido->valor_restante = 0.0;
-        $pedido->estorno = max(0.0, round((float) ($pedido->valor_antecipado ?? 0) - (float) $pedido->valor_total, 2));
+        $pedido->troco = max(0.0, round((float) ($pedido->valor_antecipado ?? 0) - (float) $pedido->valor_total, 2));
         $pedido->pago = true;
         $pedido->save();
 
@@ -628,7 +628,7 @@ class PedidoService
             2
         );
         $pedidoAtualizar->valor_restante = 0.0;
-        $pedidoAtualizar->estorno = max(
+        $pedidoAtualizar->troco = max(
             0.0,
             round((float) $pedidoAtualizar->valor_antecipado - (float) $pedidoAtualizar->valor_total, 2)
         );

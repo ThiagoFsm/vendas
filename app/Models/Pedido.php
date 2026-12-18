@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property numeric $valor_total
  * @property numeric|null $valor_antecipado
  * @property numeric|null $valor_restante
- * @property numeric $estorno
+ * @property numeric $troco
  * @property boolean $pago
  * @property string $entrega_retirada_type
  * @property int $entrega_retirada_id
@@ -57,7 +57,7 @@ class Pedido extends Model
         'valor_total',
         'valor_antecipado',
         'valor_restante',
-        'estorno',
+        'troco',
         'pago',
         'entrega_retirada',
         'produzido',

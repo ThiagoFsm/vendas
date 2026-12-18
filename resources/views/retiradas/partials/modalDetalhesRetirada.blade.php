@@ -71,10 +71,10 @@
                             <span class="text-dark">@{{ formatarValor(dadosModal.pedido.valor_antecipado) }}</span>
                         </div>
                         <div class="col-md-4">
-                            <template v-if="calcularEstorno(dadosModal.pedido.valor_total, dadosModal.pedido.valor_antecipado) > 0">
-                                <span class="text-muted small d-block">Troco / Estorno:</span>
+                            <template v-if="calcularTroco(dadosModal.pedido.valor_total, dadosModal.pedido.valor_antecipado) > 0">
+                                <span class="text-muted small d-block">Troco:</span>
                                 <span class="fw-bold text-primary">
-                                    @{{ formatarValor(calcularEstorno(dadosModal.pedido.valor_total, dadosModal.pedido.valor_antecipado)) }}
+                                    @{{ formatarValor(calcularTroco(dadosModal.pedido.valor_total, dadosModal.pedido.valor_antecipado)) }}
                                 </span>
                             </template>
                             <template v-else>

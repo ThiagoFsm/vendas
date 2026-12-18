@@ -138,9 +138,9 @@
                                         <i class="bi bi-clock"></i> Aguardando confirmação
                                     </span>
                                 </div>
-                                <div v-if="calcularEstorno(pedido.valor_total, pedido.valor_antecipado) > 0" class="mt-1">
+                                <div v-if="calcularTroco(pedido.valor_total, pedido.valor_antecipado) > 0" class="mt-1">
                                     <span class="badge-vendas badge-vendas-primary badge-vendas-sm">
-                                        Estorno: @{{ formatarValor(calcularEstorno(pedido.valor_total, pedido.valor_antecipado)) }}
+                                        Troco: @{{ formatarValor(calcularTroco(pedido.valor_total, pedido.valor_antecipado)) }}
                                     </span>
                                 </div>
                             </td>

@@ -58,7 +58,7 @@ export default {
                 acc.valor_uber += Number(pedido.valor_uber) || 0;
                 acc.valor_antecipado += Number(pedido.valor_antecipado) || 0;
                 acc.valor_restante += Number(pedido.valor_restante) || 0;
-                acc.estorno += Number(pedido.estorno) || 0;
+                acc.troco += Number(pedido.troco) || 0;
                 acc.valor_total += Number(pedido.valor_total) || 0;
                 return acc;
             }, {
@@ -67,7 +67,7 @@ export default {
                 valor_uber: 0,
                 valor_antecipado: 0,
                 valor_restante: 0,
-                estorno: 0,
+                troco: 0,
                 valor_total: 0
             });
         },

@@ -62,7 +62,7 @@ class RelatorioService
                 $valorProdutos = round((float) ($pedido->valor_produtos ?? max(0.0, $valorTotal - ($valorUber ?? 0.0))), 2);
                 $valorAntecipado = round((float) ($pedido->valor_antecipado ?? 0), 2);
                 $valorRestante = round((float) ($pedido->valor_restante ?? 0), 2);
-                $estorno = round((float) ($pedido->estorno ?? max(0.0, $valorAntecipado - $valorTotal)), 2);
+                $troco = round((float) ($pedido->troco ?? max(0.0, $valorAntecipado - $valorTotal)), 2);
 
                 return [
                     'id' => (int) $pedido->id,
@@ -75,7 +75,7 @@ class RelatorioService
                     'valor_uber' => $valorUber,
                     'valor_antecipado' => $valorAntecipado,
                     'valor_restante' => $valorRestante,
-                    'estorno' => $estorno,
+                    'troco' => $troco,
                     'valor_total' => $valorTotal,
                 ];
             })

@@ -21,7 +21,7 @@ class CreatePedidosTable extends Migration
             $table->decimal('valor_total', 10, 2);
             $table->decimal('valor_antecipado', 10, 2)->default(0);
             $table->decimal('valor_restante', 10, 2)->default(0);
-            $table->decimal('estorno', 10, 2)->default(0);
+            $table->decimal('troco', 10, 2)->default(0);
             $table->boolean('pago')->default(false);
             $table->morphs('entrega_retirada');
             $table->boolean('ativo')->default(true);

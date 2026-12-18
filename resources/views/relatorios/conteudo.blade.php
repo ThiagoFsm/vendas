@@ -79,7 +79,7 @@
                                 <th class="text-end">Valor Uber</th>
                                 <th class="text-end">Valor Antecipado</th>
                                 <th class="text-end">Valor Restante</th>
-                                <th class="text-end">Estorno</th>
+                                <th class="text-end">Troco</th>
                                 <th class="text-end">Valor Total</th>
                             </tr>
                             </thead>
@@ -112,7 +112,7 @@
                                 <td class="text-end">@{{ formatarMoedaOuTraco(pedido.valor_uber, true) }}</td>
                                 <td class="text-end">@{{ formatarMoedaOuTraco(pedido.valor_antecipado, true) }}</td>
                                 <td class="text-end">@{{ formatarMoedaOuTraco(pedido.valor_restante, true) }}</td>
-                                <td class="text-end">@{{ formatarMoedaOuTraco(pedido.estorno, true) }}</td>
+                                <td class="text-end">@{{ formatarMoedaOuTraco(pedido.troco, true) }}</td>
                                 <td class="text-end fw-bold text-success">@{{ formatarMoedaOuTraco(pedido.valor_total, false) }}</td>
                             </tr>
                             </tbody>
@@ -124,7 +124,7 @@
                                 <td class="text-end">@{{ formatarMoeda(totaisPedidos.valor_uber) }}</td>
                                 <td class="text-end">@{{ formatarMoeda(totaisPedidos.valor_antecipado) }}</td>
                                 <td class="text-end">@{{ formatarMoeda(totaisPedidos.valor_restante) }}</td>
-                                <td class="text-end">@{{ formatarMoeda(totaisPedidos.estorno) }}</td>
+                                <td class="text-end">@{{ formatarMoeda(totaisPedidos.troco) }}</td>
                                 <td class="text-end">@{{ formatarMoeda(totaisPedidos.valor_total) }}</td>
                             </tr>
                             </tfoot>

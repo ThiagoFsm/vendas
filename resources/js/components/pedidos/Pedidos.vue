@@ -136,7 +136,7 @@
                 return (parseFloat(pedido.valor_antecipado) || 0) <= 0;
             },
 
-            calcularEstorno(valorTotal, valorAntecipado) {
+            calcularTroco(valorTotal, valorAntecipado) {
                 const total = parseFloat(valorTotal) || 0;
                 const antecipado = parseFloat(valorAntecipado) || 0;
                 const diff = Number((antecipado - total).toFixed(2));

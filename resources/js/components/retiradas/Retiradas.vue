@@ -167,7 +167,7 @@ export default {
             return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         },
 
-        calcularEstorno(valorTotal, valorAntecipado) {
+        calcularTroco(valorTotal, valorAntecipado) {
             const total = parseFloat(valorTotal) || 0;
             const antecipado = parseFloat(valorAntecipado) || 0;
             const diff = Number((antecipado - total).toFixed(2));

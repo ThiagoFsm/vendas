@@ -687,7 +687,7 @@ export default {
                     denyButtonColor: '#0d6efd',
                     cancelButtonColor: '#6c757d',
                     confirmButtonText: `Ajustar antecipado para R$ ${this.formatarMoeda(valorTotal)}`,
-                    denyButtonText: `Manter R$ ${this.formatarMoeda(valorAntecipado)} (estorno/crédito)`,
+                    denyButtonText: `Manter R$ ${this.formatarMoeda(valorAntecipado)} (troco/crédito)`,
                     cancelButtonText: 'Cancelar'
                 });
 
