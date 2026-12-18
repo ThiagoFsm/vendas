@@ -186,6 +186,12 @@ class RetiradaController extends Controller
         $retirada->load('pedido.produtos');
         if (!empty($dados['realizada']) && $retirada->pedido) {
             $pedido = $retirada->pedido;
+            if (!$pedido->ativo) {
+                return response()->json([
+                    'message' => 'Não é possível marcar como retirada um pedido inativo. Ative o pedido primeiro.',
+                ], 422);
+            }
+
             $todosItensProduzidos = $pedido->produtos->isNotEmpty()
                 ? $pedido->produtos->every(fn ($produto): bool => (bool) ($produto->pivot->produzido ?? false))
                 : (bool) $pedido->produzido;

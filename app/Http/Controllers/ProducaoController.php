@@ -44,6 +44,12 @@ class ProducaoController extends Controller
      */
     public function store(Produto $produto, Pedido $pedido): JsonResponse
     {
+        if (!$pedido->ativo) {
+            return response()->json([
+                'message' => 'Não é possível marcar item como produzido em um pedido inativo.',
+            ], 422);
+        }
+
         $produtoProduzido = $this->producaoService->marcarProdutoComoProduzido($pedido, $produto);
 
         return response()->json($produtoProduzido);

@@ -41,6 +41,15 @@
                     </select>
                 </div>
 
+                <!-- Filtro Status -->
+                <div style="width: 190px; max-width: 100%; flex-shrink: 0;">
+                    <select class="form-select vendas-select" v-model="filtroStatus">
+                        <option value="ativo">Ativos</option>
+                        <option value="inativo">Inativos</option>
+                        <option value="todos">Todos</option>
+                    </select>
+                </div>
+
                 <!-- Filtro Produção -->
                 <div style="width: 230px; max-width: 100%; flex-shrink: 0;">
                     <select class="form-select vendas-select" v-model="filtroProducao">
@@ -102,10 +111,15 @@
                         </td>
                     </tr>
                     <template v-else>
-                        <tr v-for="pedido in pedidosFiltrados" :key="pedido.id" class="text-center">
+                        <tr v-for="pedido in pedidosFiltrados" :key="pedido.id" class="text-center" :class="{ 'pedido-row-inativo': !pedido.ativo }">
                             <td class="fw-bold text-dark">
                                 <div>#@{{ pedido.id }}</div>
-                                <span v-if="temProntaEntrega(pedido)" class="badge-vendas badge-vendas-primary badge-vendas-sm mt-1" title="Este pedido possui itens à pronta entrega">
+                                <div v-if="!pedido.ativo" class="mt-1">
+                                    <span class="badge-vendas badge-vendas-neutral badge-vendas-sm" title="Pedido inativo">
+                                        <i class="bi bi-slash-circle"></i> Inativo
+                                    </span>
+                                </div>
+                                <span v-else-if="temProntaEntrega(pedido)" class="badge-vendas badge-vendas-primary badge-vendas-sm mt-1" title="Este pedido possui itens à pronta entrega">
                                     <i class="bi bi-lightning-charge-fill"></i> Pronta entrega
                                 </span>
                             </td>
@@ -119,13 +133,21 @@
                                     :class="pedido.pago ? 'badge-vendas-success' : 'badge-vendas-warning'">
                                     @{{ pedido.pago ? 'Pago' : 'Pendente' }}
                                 </span>
+                                <div v-if="aguardandoConfirmacao(pedido)" class="mt-1">
+                                    <span class="badge-vendas badge-vendas-info badge-vendas-sm" title="Pedido sem valor antecipado">
+                                        <i class="bi bi-clock"></i> Aguardando confirmação
+                                    </span>
+                                </div>
                                 <div v-if="calcularEstorno(pedido.valor_total, pedido.valor_antecipado) > 0" class="mt-1">
                                     <span class="badge-vendas badge-vendas-primary badge-vendas-sm">
                                         Estorno: @{{ formatarValor(calcularEstorno(pedido.valor_total, pedido.valor_antecipado)) }}
                                     </span>
                                 </div>
                             </td>
-                            <td v-if="pedido.produzido">
+                            <td v-if="!pedido.ativo">
+                                <span class="text-muted">-</span>
+                            </td>
+                            <td v-else-if="pedido.produzido">
                                 <div class="d-flex align-items-center justify-content-center">
                                     <div class="d-flex align-items-center justify-content-center gap-1">
                                         <a class="btn-marcar-feito">
@@ -142,7 +164,8 @@
                                 </div>
                             </td>
                             <td>
-                                <div v-if="pedido.entrega_retirada && pedido.entrega_retirada.realizada" class="d-flex align-items-center justify-content-center">
+                                <span v-if="!pedido.ativo" class="text-muted">-</span>
+                                <div v-else-if="pedido.entrega_retirada && pedido.entrega_retirada.realizada" class="d-flex align-items-center justify-content-center">
                                     <a class="btn-marcar-feito"
                                        :title="pedido.entrega_retirada_type && pedido.entrega_retirada_type.includes('Retirada') ? 'Retirado' : 'Entregue'">
                                         <i class="bi bi-check-all" style="font-size: 30px"></i>

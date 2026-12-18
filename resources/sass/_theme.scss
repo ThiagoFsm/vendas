@@ -429,6 +429,18 @@ body {
     border-radius: var(--vendas-radius-sm);
 }
 
+tr.pedido-row-inativo {
+    background-color: #f8fafc;
+
+    > td:not(:last-child) {
+        opacity: 0.65;
+    }
+
+    &:hover {
+        background-color: #f1f5f9;
+    }
+}
+
 @keyframes modalIn {
     from {
         transform: translateY(-14px);

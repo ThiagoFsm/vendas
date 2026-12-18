@@ -406,7 +406,7 @@ export default {
                 return;
             }
 
-            const disponivelPE = this.quantidadeProntaEntregaRestante(produtoEncontrado.id);
+            const disponivelPE = this.pedidoAtivo ? this.quantidadeProntaEntregaRestante(produtoEncontrado.id) : 0;
 
             if (disponivelPE > 0) {
                 const usarTudoPE = disponivelPE >= qtd;
@@ -577,7 +577,7 @@ export default {
 
             const result = await Swal.fire({
                 title: 'Inativar pedido?',
-                text: `Deseja inativar o pedido #${this.pedidoId}? Ele não aparecerá mais nas listagens de pedidos, produção, entregas e retiradas.`,
+                text: `Deseja inativar o pedido #${this.pedidoId}? Itens já produzidos irão para a pronta entrega, os demais sairão da produção e o pedido poderá ser reativado depois pelo filtro de inativos.`,
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#dc3545',

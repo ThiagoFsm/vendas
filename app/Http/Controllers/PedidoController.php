@@ -200,6 +200,12 @@ class PedidoController extends Controller
 
     public function pagar(Pedido $pedido): JsonResponse
     {
+        if (!$pedido->ativo) {
+            return response()->json([
+                'message' => 'Não é possível marcar como pago um pedido inativo. Ative o pedido primeiro.'
+            ], 422);
+        }
+
         $pedidoPago = $this->pedidoService->marcarPedidoComoPago($pedido);
 
         return response()->json([
@@ -209,6 +215,12 @@ class PedidoController extends Controller
 
     public function produzir(Pedido $pedido): JsonResponse
     {
+        if (!$pedido->ativo) {
+            return response()->json([
+                'message' => 'Não é possível marcar como feito um pedido inativo. Ative o pedido primeiro.'
+            ], 422);
+        }
+
         $pedidoProduzido = $this->pedidoService->marcarPedidoComoProduzido($pedido);
 
         return response()->json([
@@ -218,6 +230,12 @@ class PedidoController extends Controller
 
     public function entregarRetirar(Pedido $pedido): JsonResponse
     {
+        if (!$pedido->ativo) {
+            return response()->json([
+                'message' => 'Não é possível concluir entrega ou retirada de um pedido inativo. Ative o pedido primeiro.'
+            ], 422);
+        }
+
         $pedido->load(['entrega_retirada', 'produtos']);
 
         if (!$pedido->entrega_retirada) {
@@ -257,6 +275,15 @@ class PedidoController extends Controller
         return response()->json([
             'message' => $inativado ? 'Pedido inativado com sucesso!' : 'O pedido já está inativo.',
             'redirect' => route('vendas.pedidos.index'),
+        ]);
+    }
+
+    public function ativar(Pedido $pedido): JsonResponse
+    {
+        $ativado = $this->pedidoService->ativarPedido($pedido);
+
+        return response()->json([
+            'message' => $ativado ? 'Pedido ativado com sucesso!' : 'O pedido já está ativo.',
         ]);
     }
 

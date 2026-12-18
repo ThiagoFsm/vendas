@@ -46,6 +46,7 @@ Route::prefix('vendas')->name('vendas.')->group(function () {
         Route::post('/{pedido}/produzir', [PedidoController::class, 'produzir'])->name('produzir');
         Route::post('/{pedido}/entregar-retirar', [PedidoController::class, 'entregarRetirar'])->name('entregarRetirar');
         Route::post('/{pedido}/inativar', [PedidoController::class, 'inativar'])->name('inativar');
+        Route::post('/{pedido}/ativar', [PedidoController::class, 'ativar'])->name('ativar');
         Route::post('/{pedido}/destroy', [PedidoController::class, 'destroy'])->name('destroy');
     });
 

@@ -21,11 +21,17 @@
             <div class="card mb-4" style="border: 1.5px solid #d1d5db; border-radius: 10px;">
                 <div class="card-header bg-white border-bottom fw-bold text-dark py-2 px-3 d-flex justify-content-between align-items-center">
                     <span><i class="bi bi-receipt text-primary me-1"></i> Informações do Pedido</span>
-                    <div class="d-flex gap-2">
+                    <div class="d-flex flex-wrap gap-2">
+                        <span v-if="!dadosModal.ativo" class="badge-vendas badge-vendas-sm badge-vendas-neutral">
+                            <i class="bi bi-slash-circle"></i> Inativo
+                        </span>
                         <span class="badge-vendas badge-vendas-sm" :class="dadosModal.pago ? 'badge-vendas-success' : 'badge-vendas-warning'">
                             @{{ dadosModal.pago ? 'Pago' : 'Pendente' }}
                         </span>
-                        <span class="badge-vendas badge-vendas-sm" :class="dadosModal.produzido ? 'badge-vendas-success' : 'badge-vendas-neutral'">
+                        <span v-if="modalAguardandoConfirmacao" class="badge-vendas badge-vendas-sm badge-vendas-info">
+                            <i class="bi bi-clock"></i> Aguardando confirmação
+                        </span>
+                        <span v-if="dadosModal.ativo" class="badge-vendas badge-vendas-sm" :class="dadosModal.produzido ? 'badge-vendas-success' : 'badge-vendas-neutral'">
                             @{{ dadosModal.produzido ? 'Produzido' : 'À fazer' }}
                         </span>
                     </div>
@@ -111,6 +117,9 @@
                                     <i class="bi bi-check-all" style="font-size: 30px"></i>
                                 </a>
                             </div>
+                            <div v-else-if="!dadosModal.ativo" class="mt-1">
+                                <span class="text-muted">Pedido inativo</span>
+                            </div>
                             <div v-else class="mt-1">
                                 <button class="btn btn-sm btn-outline-success"
                                         @click.prevent="marcarEntregaRetiradaComoRealizada(dadosModal.dados.pedido_id, false)">
@@ -146,6 +155,9 @@
                                     <i class="bi bi-check-all" style="font-size: 30px"></i>
                                 </a>
                             </div>
+                            <div v-else-if="!dadosModal.ativo" class="mt-1">
+                                <span class="text-muted">Pedido inativo</span>
+                            </div>
                             <div v-else class="mt-1">
                                 <button class="btn btn-sm btn-outline-success"
                                         @click.prevent="marcarEntregaRetiradaComoRealizada(dadosModal.dados.pedido_id, false)">
@@ -178,6 +190,9 @@
                                 <a class="btn-marcar-feito" title="Retirado">
                                     <i class="bi bi-check-all" style="font-size: 30px"></i>
                                 </a>
+                            </div>
+                            <div v-else-if="!dadosModal.ativo" class="mt-1">
+                                <span class="text-muted">Pedido inativo</span>
                             </div>
                             <div v-else class="mt-1">
                                 <button class="btn btn-sm btn-outline-success"
@@ -225,7 +240,10 @@
                                 <td>@{{ produto.sabor ? produto.sabor.descricao : '-' }}</td>
                                 <td>@{{ produto.tamanho ? produto.tamanho.descricao : '-' }}</td>
                                 <td>
-                                    <div v-if="produto.pivot.produzido" class="d-flex align-items-center justify-content-center">
+                                    <div v-if="!dadosModal.ativo" class="d-flex align-items-center justify-content-center">
+                                        <span class="text-muted">-</span>
+                                    </div>
+                                    <div v-else-if="produto.pivot.produzido" class="d-flex align-items-center justify-content-center">
                                         <span class="text-success fw-bold" title="Produto feito">
                                             <i class="bi bi-check-all" style="font-size: 1.7125rem;"></i>
                                         </span>
@@ -247,13 +265,19 @@
 
         <div class="modal-footer-custom d-flex justify-content-between align-items-center flex-wrap gap-2 p-3 border-top">
             <div class="d-flex flex-wrap gap-2">
-                <button v-if="!dadosModal.produzido" class="btn btn-primary"
-                        @click.prevent="marcarPedidoComoFeito(dadosModal.dados.pedido_id)">
-                    <i class="bi bi-check2-circle me-1"></i> Marcar como feito
-                </button>
-                <button v-if="!dadosModal.pago" class="btn btn-success"
-                        @click.prevent="marcarPedidoComoPago(dadosModal.dados.pedido_id)">
-                    <i class="bi bi-cash-coin me-1"></i> Marcar como pago
+                <template v-if="dadosModal.ativo">
+                    <button v-if="!dadosModal.produzido" class="btn btn-primary"
+                            @click.prevent="marcarPedidoComoFeito(dadosModal.dados.pedido_id)">
+                        <i class="bi bi-check2-circle me-1"></i> Marcar como feito
+                    </button>
+                    <button v-if="!dadosModal.pago" class="btn btn-success"
+                            @click.prevent="marcarPedidoComoPago(dadosModal.dados.pedido_id)">
+                        <i class="bi bi-cash-coin me-1"></i> Marcar como pago
+                    </button>
+                </template>
+                <button v-else class="btn btn-success"
+                        @click.prevent="ativarPedido(dadosModal.dados.pedido_id)">
+                    <i class="bi bi-check-circle me-1"></i> Ativar pedido
                 </button>
             </div>
             <div>

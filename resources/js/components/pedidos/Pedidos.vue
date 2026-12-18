@@ -8,6 +8,7 @@
                 pedidos: [],
                 termoPesquisa: '',
                 filtroVendedor: '',
+                filtroStatus: 'ativo',
                 filtroProducao: '',
                 carregando: false,
                 modal: false,
@@ -40,7 +41,21 @@
             },
 
             hasFiltrosAtivos() {
-                return Boolean(this.termoPesquisa || this.filtroVendedor || this.filtroProducao);
+                return Boolean(
+                    this.termoPesquisa ||
+                    this.filtroVendedor ||
+                    this.filtroProducao ||
+                    this.filtroStatus !== 'ativo'
+                );
+            },
+
+            modalAguardandoConfirmacao() {
+                if (!this.dadosModal || !this.dadosModal.dados) return false;
+                return this.aguardandoConfirmacao({
+                    ativo: this.dadosModal.ativo,
+                    pago: this.dadosModal.pago,
+                    valor_antecipado: this.dadosModal.dados.valor_antecipado
+                });
             },
 
             tipoEntregaModal() {
@@ -57,6 +72,14 @@
 
             pedidosFiltrados() {
                 return this.pedidos.filter(pedido => {
+                    // Filtro por Status (Ativos / Inativos / Todos)
+                    if (this.filtroStatus === 'ativo' && !pedido.ativo) {
+                        return false;
+                    }
+                    if (this.filtroStatus === 'inativo' && pedido.ativo) {
+                        return false;
+                    }
+
                     // Filtro por Nome do Cliente
                     if (this.termoPesquisa && this.termoPesquisa.trim()) {
                         const normalizar = (texto) => {
@@ -102,6 +125,13 @@
                 return Array.isArray(pedido?.produtos) && pedido.produtos.some(p => Boolean(p.pivot && p.pivot.pronta_entrega));
             },
 
+            aguardandoConfirmacao(pedido) {
+                if (!pedido) return false;
+                const ativo = pedido.ativo !== undefined ? Boolean(pedido.ativo) : true;
+                if (!ativo || Boolean(pedido.pago)) return false;
+                return (parseFloat(pedido.valor_antecipado) || 0) <= 0;
+            },
+
             calcularEstorno(valorTotal, valorAntecipado) {
                 const total = parseFloat(valorTotal) || 0;
                 const antecipado = parseFloat(valorAntecipado) || 0;
@@ -130,6 +160,7 @@
             limparFiltros() {
                 this.termoPesquisa = '';
                 this.filtroVendedor = '';
+                this.filtroStatus = 'ativo';
                 this.filtroProducao = '';
             },
 
@@ -169,6 +200,8 @@
                         }
                         : null;
 
+                    const ativo = response?.data.ativo !== undefined ? Boolean(response?.data.ativo) : true;
+
                     this.dadosModal = {
                         dados: {
                             valor_total: response?.data.valor_total,
@@ -176,8 +209,9 @@
                             valor_restante: response?.data.valor_restante,
                             pedido_id: response?.data.id
                         },
+                        ativo: ativo,
                         pago: Boolean(response?.data.pago),
-                        produzido: Boolean(response?.data.produzido || todosProdutosProduzidos),
+                        produzido: ativo && Boolean(response?.data.produzido || todosProdutosProduzidos),
                         nome_cliente: response?.data.cliente?.nome,
                         entrega_retirada_type: response?.data.entrega_retirada_type || '',
                         entrega_retirada: entregaRetirada,
@@ -192,6 +226,45 @@
 
             fecharModal() {
                 this.modal = false;
+            },
+
+            ativarPedido(pedido_id) {
+                Swal.fire({
+                    title: 'Ativar pedido?',
+                    text: `Deseja ativar o pedido #${pedido_id}? Ele voltará a aparecer nas listagens de pedidos ativos, produção, entregas e retiradas.`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: 'lightgreen',
+                    cancelButtonColor: '#1f2937',
+                    confirmButtonText: '<span style="color: black">Confirmar</span>',
+                    cancelButtonText: 'Cancelar'
+                }).then(async (result) => {
+                    if (result.isConfirmed) {
+                        try {
+                            Swal.showLoading();
+
+                            const endpoint = this.rota_pedidos
+                                ? `${this.rota_pedidos}/${pedido_id}/ativar`
+                                : `/vendas/pedidos/${pedido_id}/ativar`;
+                            const response = await axios.post(endpoint);
+
+                            window.Toast.fire({
+                                icon: 'success',
+                                title: response?.data?.message || 'Pedido ativado com sucesso!'
+                            });
+
+                            await this.detalhesPedido(pedido_id);
+                            await this.buscarPedidos();
+
+                        } catch (error) {
+                            window.Toast.fire({
+                                icon: 'error',
+                                title: 'Erro ao ativar pedido.',
+                                text: error?.response?.data?.message || 'Erro interno no servidor.'
+                            });
+                        }
+                    }
+                });
             },
 
             marcarPedidoComoPago(pedido_id) {

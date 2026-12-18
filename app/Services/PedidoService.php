@@ -26,16 +26,15 @@ class PedidoService
      */
     public function gerenciarDadosListagem(): Collection
     {
-        $pedidos = Pedido::where('ativo', true)
-            ->with([
-                'cliente.vendedor',
-                'entrega_retirada',
-                'produtos',
-            ])
+        $pedidos = Pedido::with([
+            'cliente.vendedor',
+            'entrega_retirada',
+            'produtos',
+        ])
             ->get();
 
         foreach ($pedidos as $pedido) {
-            if (!$pedido->produzido && $pedido->produtos->isNotEmpty()) {
+            if ($pedido->ativo && !$pedido->produzido && $pedido->produtos->isNotEmpty()) {
                 $todosProduzidos = $pedido->produtos->every(function ($produto) {
                     return (bool) ($produto->pivot->produzido ?? false);
                 });
@@ -68,7 +67,7 @@ class PedidoService
             'produtos.tamanho',
         ]);
 
-        if (!$pedido->produzido && $pedido->produtos->isNotEmpty()) {
+        if ($pedido->ativo && !$pedido->produzido && $pedido->produtos->isNotEmpty()) {
             $todosProduzidos = $pedido->produtos->every(function ($produto) {
                 return (bool) ($produto->pivot->produzido ?? false);
             });
@@ -401,9 +400,11 @@ class PedidoService
             foreach ($produtos as $item) {
                 $pid = $item['produto_id'];
                 $qtd = $item['quantidade'];
-                $ehProntaEntrega = $item['pronta_entrega'];
+                $ehProntaEntrega = $pedido->ativo ? $item['pronta_entrega'] : false;
 
-                if ($ehProntaEntrega) {
+                if (!$pedido->ativo) {
+                    $produzido = false;
+                } elseif ($ehProntaEntrega) {
                     $produzido = true;
                     $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
                 } else {
@@ -425,28 +426,30 @@ class PedidoService
                 ];
             }
 
-            $todosProdutoIds = array_unique(array_merge(
-                array_keys($oldProntaEntrega),
-                array_keys($newProntaEntrega),
-                array_keys($oldProduzidoNormal),
-                array_keys($newProduzidoNormal)
-            ));
+            if ($pedido->ativo) {
+                $todosProdutoIds = array_unique(array_merge(
+                    array_keys($oldProntaEntrega),
+                    array_keys($newProntaEntrega),
+                    array_keys($oldProduzidoNormal),
+                    array_keys($newProduzidoNormal)
+                ));
 
-            foreach ($todosProdutoIds as $pid) {
-                $qtdAntigaPE = $oldProntaEntrega[$pid] ?? 0;
-                $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
+                foreach ($todosProdutoIds as $pid) {
+                    $qtdAntigaPE = $oldProntaEntrega[$pid] ?? 0;
+                    $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
 
-                if ($qtdNovaPE > $qtdAntigaPE) {
-                    $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
-                } elseif ($qtdAntigaPE > $qtdNovaPE) {
-                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
-                }
+                    if ($qtdNovaPE > $qtdAntigaPE) {
+                        $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
+                    } elseif ($qtdAntigaPE > $qtdNovaPE) {
+                        $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
+                    }
 
-                $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
-                $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
+                    $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
+                    $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
 
-                if ($qtdAntigaProd > $qtdNovaProd) {
-                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
+                    if ($qtdAntigaProd > $qtdNovaProd) {
+                        $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
+                    }
                 }
             }
 
@@ -458,7 +461,7 @@ class PedidoService
             }
 
             if (!empty($itensPersistir)) {
-                $todosProduzidos = collect($itensPersistir)->every(static fn (array $p): bool => $p['produzido']);
+                $todosProduzidos = $pedido->ativo && collect($itensPersistir)->every(static fn (array $p): bool => $p['produzido']);
                 $pedido->produzido = $todosProduzidos;
                 $pedido->save();
             }
@@ -493,7 +496,33 @@ class PedidoService
             }
 
             $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedido);
+
+            PedidoProduto::where('pedido_id', $pedido->id)->update([
+                'produzido' => false,
+                'pronta_entrega' => false,
+            ]);
+
+            $pedido->produzido = false;
             $pedido->ativo = false;
+
+            return $pedido->save();
+        });
+    }
+
+    public function ativarPedido(Pedido $pedido): bool
+    {
+        return DB::transaction(function () use ($pedido) {
+            if ($pedido->ativo) {
+                return false;
+            }
+
+            PedidoProduto::where('pedido_id', $pedido->id)->update([
+                'produzido' => false,
+                'pronta_entrega' => false,
+            ]);
+
+            $pedido->produzido = false;
+            $pedido->ativo = true;
 
             return $pedido->save();
         });
