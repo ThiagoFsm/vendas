@@ -165,14 +165,14 @@ class EntregaController extends Controller
         $dados = $this->validarENormalizarDados($request, $entrega);
 
         $entrega->load('pedido.produtos');
+        if ($entrega->pedido && !$entrega->pedido->ativo) {
+            return response()->json([
+                'message' => 'Não é possível editar a entrega de um pedido inativo. Ative o pedido primeiro.',
+            ], 422);
+        }
+
         if (!empty($dados['realizada']) && $entrega->pedido) {
             $pedido = $entrega->pedido;
-            if (!$pedido->ativo) {
-                return response()->json([
-                    'message' => 'Não é possível marcar como entregue um pedido inativo. Ative o pedido primeiro.',
-                ], 422);
-            }
-
             $todosItensProduzidos = $pedido->produtos->isNotEmpty()
                 ? $pedido->produtos->every(fn ($produto): bool => (bool) ($produto->pivot->produzido ?? false))
                 : (bool) $pedido->produzido;

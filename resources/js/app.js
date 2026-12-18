@@ -53,6 +53,50 @@ const dinheiro = {
 Vue.use(money, dinheiro);
 Vue.prototype.$dinheiro = dinheiro;
 
+// Impede sinal negativo ("-") em todos os campos que usam v-money
+const originalMoneyDirective = Vue.directive('money');
+if (originalMoneyDirective) {
+    const originalBind = typeof originalMoneyDirective === 'function'
+        ? originalMoneyDirective
+        : originalMoneyDirective.bind;
+
+    Vue.directive('money', {
+        ...originalMoneyDirective,
+        bind(el, binding, vnode, oldVnode) {
+            const inputEl = el.tagName === 'INPUT' ? el : el.querySelector('input');
+            if (inputEl) {
+                inputEl.addEventListener('keydown', (event) => {
+                    if (event.key === '-' || event.key === 'Subtract') {
+                        event.preventDefault();
+                    }
+                });
+                inputEl.addEventListener('paste', (event) => {
+                    const texto = (event.clipboardData || window.clipboardData)?.getData('text') || '';
+                    if (texto.includes('-')) {
+                        event.preventDefault();
+                        inputEl.value = texto.replace(/-/g, '');
+                        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                });
+            }
+
+            if (typeof originalBind === 'function') {
+                originalBind(el, binding, vnode, oldVnode);
+            }
+
+            if (inputEl && typeof inputEl.oninput === 'function') {
+                const originalOnInput = inputEl.oninput;
+                inputEl.oninput = function (evt) {
+                    if (typeof inputEl.value === 'string' && inputEl.value.includes('-')) {
+                        inputEl.value = inputEl.value.replace(/-/g, '');
+                    }
+                    return originalOnInput.call(this, evt);
+                };
+            }
+        }
+    });
+}
+
 // 4. SELECT2 & JQUERY
 import jQuery from 'jquery';
 window.$ = window.jQuery = jQuery;

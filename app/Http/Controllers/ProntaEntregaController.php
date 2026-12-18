@@ -56,6 +56,13 @@ class ProntaEntregaController extends Controller
             'quantidade.min' => 'A quantidade deve ser pelo menos 1.',
         ]);
 
+        $produto = Produto::find((int) $dados['produto_id']);
+        if (!$produto || !$produto->ativo) {
+            return response()->json([
+                'message' => 'Não é possível adicionar um produto inativo à pronta entrega.',
+            ], 422);
+        }
+
         $item = $this->prontaEntregaService->adicionar(
             (int) $dados['produto_id'],
             (int) $dados['quantidade'],
@@ -82,6 +89,15 @@ class ProntaEntregaController extends Controller
             'quantidade.integer' => 'A quantidade deve ser um número inteiro.',
             'quantidade.min' => 'A quantidade deve ser pelo menos 1.',
         ]);
+
+        if ((int) $dados['produto_id'] !== (int) $prontaEntrega->produto_id) {
+            $produto = Produto::find((int) $dados['produto_id']);
+            if (!$produto || !$produto->ativo) {
+                return response()->json([
+                    'message' => 'Não é possível vincular um produto inativo à pronta entrega.',
+                ], 422);
+            }
+        }
 
         $item = $this->prontaEntregaService->atualizar(
             $prontaEntrega,

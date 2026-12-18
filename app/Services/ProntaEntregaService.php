@@ -62,10 +62,16 @@ class ProntaEntregaService
             throw new InvalidArgumentException('A quantidade deve ser pelo menos 1.');
         }
 
-        $prontaEntrega->update([
+        $dadosAtualizar = [
             'produto_id' => $produtoId,
             'quantidade' => $quantidade,
-        ]);
+        ];
+
+        if ((int) $prontaEntrega->produto_id !== $produtoId) {
+            $dadosAtualizar['pedido_origem_id'] = null;
+        }
+
+        $prontaEntrega->update($dadosAtualizar);
 
         return $prontaEntrega->fresh(['produto.tipoProduto', 'produto.sabor', 'produto.tamanho']) ?? $prontaEntrega;
     }

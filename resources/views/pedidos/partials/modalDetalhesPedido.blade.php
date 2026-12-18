@@ -250,7 +250,7 @@
                                     </div>
                                     <div v-else class="d-flex align-items-center justify-content-center">
                                         <button class="btn btn-sm btn-outline-success"
-                                                @click.prevent="marcarProdutoComoFeito(dadosModal.dados.pedido_id, produto.id)">
+                                                @click.prevent="marcarProdutoComoFeito(dadosModal.dados.pedido_id, produto.id, produto.pivot ? produto.pivot.id : null)">
                                             <i class="bi bi-check2 me-1"></i> Produto feito
                                         </button>
                                     </div>

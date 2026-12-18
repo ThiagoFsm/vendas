@@ -2,72 +2,50 @@
 
 namespace App\Services;
 
-use App\Models\Bairro;
 use App\Models\Cliente;
-use App\Models\Produto;
-use App\Models\Sabor;
-use App\Models\Tamanho;
-use App\Models\TipoProduto;
+use App\Models\Pedido;
 use App\Models\Vendedor;
-use Exception;
-use Illuminate\Support\Facades\DB;
 
 class ClienteService
 {
+    /**
+     * @return array{vendedores: \Illuminate\Database\Eloquent\Collection<int, Vendedor>}
+     */
     public function gerenciarDependencias(): array
     {
-        $dependencias['clientes'] = Cliente::all();
-        $dependencias['vendedores'] = Vendedor::all();
-
-        return $dependencias;
+        return [
+            'vendedores' => Vendedor::orderBy('nome')->get(),
+        ];
     }
 
-    public function salvarCliente($dados)
+    /**
+     * Lista os pedidos ativos com o nome do cliente e o nome do vendedor,
+     * ordenados alfabeticamente pelo nome do cliente.
+     *
+     * @return list<array{pedido_id: int, cliente: string|null, vendedor_id: int|null, vendedor: string|null}>
+     */
+    public function listarClientesPedidos(): array
     {
-        if (is_null($dados)) return [];
+        return Pedido::query()
+            ->select('pedidos.*')
+            ->leftJoin('clientes', 'clientes.id', '=', 'pedidos.cliente_id')
+            ->where('pedidos.ativo', true)
+            ->with(['cliente.vendedor'])
+            ->orderBy('clientes.nome')
+            ->orderBy('pedidos.id')
+            ->get()
+            ->map(static function (Pedido $pedido): array {
+                $cliente = $pedido->getRelationValue('cliente');
+                $vendedor = $cliente instanceof Cliente ? $cliente->getRelationValue('vendedor') : null;
 
-        try {
-            return DB::transaction(function () use ($dados) {
-                $cliente = new Cliente();
-                $cliente->nome = $dados['nome'];
-                $cliente->vendedor_id = $dados['vendedor_id'];
-                $cliente->save();
-
-                return $cliente;
-            });
-        } catch (Exception $e) {
-            return $e->getMessage();
-        }
-    }
-
-    public function gerenciarDependenciasPedido(): array
-    {
-        $produtosAtivos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
-            ->where('ativo', true)
-            ->get();
-
-        $dependencias['produtos'] = $produtosAtivos;
-        $dependencias['tipoProdutos'] = $produtosAtivos
-            ->pluck('tipoProduto')
-            ->filter()
-            ->unique('id')
-            ->sortBy('id')
-            ->values();
-        $dependencias['sabores'] = $produtosAtivos
-            ->pluck('sabor')
-            ->filter()
-            ->unique('id')
-            ->sortBy('descricao', SORT_NATURAL | SORT_FLAG_CASE)
-            ->values();
-        $dependencias['tamanhos'] = $produtosAtivos
-            ->pluck('tamanho')
-            ->filter()
-            ->unique('id')
-            ->sortBy('id')
-            ->values();
-        $dependencias['vendedores'] = Vendedor::all();
-        $dependencias['bairros'] = Bairro::all();
-
-        return $dependencias;
+                return [
+                    'pedido_id' => (int) $pedido->id,
+                    'cliente' => $cliente instanceof Cliente ? $cliente->nome : null,
+                    'vendedor_id' => $vendedor instanceof Vendedor ? (int) $vendedor->id : null,
+                    'vendedor' => $vendedor instanceof Vendedor ? $vendedor->nome : null,
+                ];
+            })
+            ->values()
+            ->all();
     }
 }

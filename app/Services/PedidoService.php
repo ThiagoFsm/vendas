@@ -8,6 +8,7 @@ use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\PedidoProduto;
 use App\Models\Produto;
+use App\Models\ProntaEntrega;
 use App\Models\Retirada;
 use App\Models\Vendedor;
 use Illuminate\Database\Eloquent\Collection;
@@ -532,22 +533,42 @@ class PedidoService
             && (bool) $entregaRetirada->realizada;
     }
 
-    public function excluirPedido(Pedido $pedido): bool
+    /**
+     * Exclui o pedido ou o inativa caso esteja ativo e já possua itens produzidos
+     * (preservando o pedido_origem_id dos itens enviados para Pronta Entrega).
+     *
+     * @return 'excluido'|'inativado'
+     */
+    public function excluirPedido(Pedido $pedido): string
     {
-        return DB::transaction(function () use ($pedido) {
+        return DB::transaction(function () use ($pedido): string {
             if ($this->pedidoEntregaRetiradaRealizada($pedido)) {
                 $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
                 throw new InvalidArgumentException("Não é possível excluir um pedido que já foi {$acao}.");
             }
 
             if ($pedido->ativo) {
-                $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedido);
+                $possuiItensProduzidos = $pedido->produzido
+                    || PedidoProduto::where('pedido_id', $pedido->id)
+                        ->where('produzido', true)
+                        ->exists();
+
+                if ($possuiItensProduzidos) {
+                    $this->inativarPedido($pedido);
+
+                    return 'inativado';
+                }
             }
+
+            ProntaEntrega::where('pedido_origem_id', $pedido->id)->update([
+                'pedido_origem_id' => null,
+            ]);
 
             $pedido->entrega_retirada?->delete();
             $pedido->produtos()->detach();
+            $pedido->delete();
 
-            return (bool) $pedido->delete();
+            return 'excluido';
         });
     }
 

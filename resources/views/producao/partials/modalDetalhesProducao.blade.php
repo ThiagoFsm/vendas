@@ -3,6 +3,9 @@
         <div class="modal-header-custom">
             <h3 class="m-0 d-flex align-items-center flex-wrap gap-2">
                 <span>Detalhes de Produção</span>
+                <span v-if="tipoModal" class="badge bg-light text-dark" style="font-size: 1.0625rem;">
+                    @{{ tipoModal }}
+                </span>
                 <span v-if="saborModal" class="badge bg-secondary" style="font-size: 1.0625rem;">
                     @{{ saborModal }}
                 </span>
@@ -102,7 +105,7 @@
                         <div class="d-flex gap-1 justify-content-center">
                             <button v-if="!item.produto.pivot.produzido" class="btn-action btn-view"
                                     style="color: green; --btn-hover-bg: #C4FDC4FF; border-color: green"
-                                    @click.prevent="marcarProdutoComoFeito(item.pedido_id, item.produto.id)">
+                                    @click.prevent="marcarProdutoComoFeito(item.pedido_id, item.produto.id, item.pivot_id)">
                                 Marcar como feito
                             </button>
                             <a v-else class="btn-marcar-feito">

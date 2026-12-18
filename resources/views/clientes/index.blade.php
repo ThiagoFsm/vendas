@@ -3,8 +3,9 @@
 @section('title', 'Clientes')
 
 @section('content')
-    <pedidos inline-template
-             {{--rota_create="{{ route('pedidos.create') }}"--}}>
+    <clientes inline-template
+        rota_clientes="{{ route('vendas.clientes.index') }}"
+        :vendedores_lista='@json($vendedores ?? [])'>
         @include('clientes.listagem')
-    </pedidos>
+    </clientes>
 @endsection

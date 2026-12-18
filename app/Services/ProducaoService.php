@@ -3,13 +3,117 @@
 namespace App\Services;
 
 use App\Models\Pedido;
+use App\Models\PedidoProduto;
 use App\Models\Produto;
 use App\Models\Sabor;
+use App\Models\TipoProduto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use InvalidArgumentException;
 
 class ProducaoService
 {
+    /**
+     * Lista os tipos de produtos elegíveis para a tela de produção, com seus respectivos
+     * sabores e tamanhos:
+     * - combinações com produto ativo no catálogo (`produtos.ativo = true`); OU
+     * - combinações que possuam ao menos um item pendente de produção (produzido = false)
+     *   em um pedido ativo, mesmo que o produto/tipo tenha sido inativado posteriormente.
+     *
+     * @return Collection<int, array{
+     *     id: int,
+     *     descricao: string,
+     *     ativo: bool,
+     *     sabores: Collection<int, array{
+     *         id: int,
+     *         descricao: string,
+     *         ativo: bool,
+     *         tamanhos: Collection<int, array{id: int, descricao: string, ativo: bool}>
+     *     }>
+     * }>
+     */
+    public function listarTiposProdutosComSaboresETamanhos(): Collection
+    {
+        $filtroProdutoElegivel = function (Builder $query): void {
+            $query->where('produtos.ativo', true)
+                ->orWhereHas('pedidos', function (Builder $q): void {
+                    $q->where('pedidos.ativo', true)
+                        ->where('pedido_produto.produzido', false);
+                });
+        };
+
+        return TipoProduto::query()
+            ->whereHas('produtos', $filtroProdutoElegivel)
+            ->with([
+                'produtos' => function ($query) use ($filtroProdutoElegivel): void {
+                    $query->where($filtroProdutoElegivel)
+                        ->with(['sabor', 'tamanho']);
+                },
+            ])
+            ->orderByDesc('ativo')
+            ->orderBy('id')
+            ->get()
+            ->map(function (TipoProduto $tipoProduto): array {
+                /** @var Collection<int, array{id: int, descricao: string, ativo: bool, tamanhos: Collection<int, array{id: int, descricao: string, ativo: bool}>}> $sabores */
+                $sabores = $tipoProduto->produtos
+                    ->groupBy('sabor_id')
+                    ->map(function (Collection $produtosDoSabor): array {
+                        /** @var Produto $primeiroProduto */
+                        $primeiroProduto = $produtosDoSabor->first();
+                        $sabor = $primeiroProduto->sabor;
+
+                        /** @var Collection<int, array{id: int, descricao: string, ativo: bool}> $tamanhos */
+                        $tamanhos = $produtosDoSabor
+                            ->groupBy('tamanho_id')
+                            ->map(function (Collection $produtosDoTamanho): array {
+                                /** @var Produto $primeiroDoTamanho */
+                                $primeiroDoTamanho = $produtosDoTamanho->first();
+                                $tamanho = $primeiroDoTamanho->tamanho;
+
+                                $catalogoAtivo = $produtosDoTamanho->contains(
+                                    fn (Produto $produto): bool => (bool) $produto->ativo
+                                );
+
+                                return [
+                                    'id' => $tamanho->id,
+                                    'descricao' => $tamanho->descricao,
+                                    'ativo' => $catalogoAtivo,
+                                ];
+                            })
+                            ->sortBy('id')
+                            ->values();
+
+                        $saborComProdutoAtivo = $produtosDoSabor->contains(
+                            fn (Produto $produto): bool => (bool) $produto->ativo
+                        );
+
+                        return [
+                            'id' => $sabor->id,
+                            'descricao' => $sabor->descricao,
+                            'ativo' => $saborComProdutoAtivo,
+                            'tamanhos' => $tamanhos,
+                        ];
+                    })
+                    ->filter(fn (array $sabor): bool => $sabor['tamanhos']->isNotEmpty())
+                    ->sortBy('descricao', SORT_NATURAL | SORT_FLAG_CASE)
+                    ->values();
+
+                $tipoComProdutoAtivo = (bool) $tipoProduto->ativo
+                    && $tipoProduto->produtos->contains(
+                        fn (Produto $produto): bool => (bool) $produto->ativo
+                    );
+
+                return [
+                    'id' => $tipoProduto->id,
+                    'descricao' => $tipoProduto->descricao,
+                    'ativo' => $tipoComProdutoAtivo,
+                    'sabores' => $sabores,
+                ];
+            })
+            ->filter(fn (array $tipo): bool => $tipo['sabores']->isNotEmpty())
+            ->values();
+    }
+
     /**
      * Lista os sabores e tamanhos elegíveis para a tela de produção:
      * - combinações com produto ativo no catálogo (`produtos.ativo = true`); OU
@@ -78,41 +182,71 @@ class ProducaoService
     }
 
     /**
-     * @param $sabor_id
-     * @param $tamanho_id
-     * @return Collection
+     * @param int|string|null $sabor_id
+     * @param int|string|null $tamanho_id
+     * @param int|string|null $tipo_produto_id
+     * @return Collection<int, Pedido>
      */
-    public function filtarPedidos($sabor_id, $tamanho_id): Collection
+    public function filtarPedidos($sabor_id, $tamanho_id, $tipo_produto_id = null): Collection
     {
+        $aplicarFiltroProduto = function ($query) use ($sabor_id, $tamanho_id, $tipo_produto_id): void {
+            $query->where('sabor_id', $sabor_id)
+                ->where('tamanho_id', $tamanho_id);
+
+            if (!empty($tipo_produto_id)) {
+                $query->where('tipo_produto_id', $tipo_produto_id);
+            }
+        };
+
         return Pedido::where('ativo', true)
             ->with([
-            'cliente',
-            // 1. FILTRA OS FILHOS: Para que só apareçam os produtos que batem com o filtro
-            'produtos' => function ($query) use ($sabor_id, $tamanho_id) {
-                $query->where('sabor_id', $sabor_id)
-                    ->where('tamanho_id', $tamanho_id);
-            },
-            'produtos.tipoProduto',
-            'produtos.sabor',
-            'produtos.tamanho',
-        ])
+                'cliente',
+                // 1. FILTRA OS FILHOS: Para que só apareçam os produtos que batem com o filtro
+                'produtos' => $aplicarFiltroProduto,
+                'produtos.tipoProduto',
+                'produtos.sabor',
+                'produtos.tamanho',
+            ])
             // 2. FILTRA O PAI: Para que o Pedido só seja retornado se possuir ao menos um produto desses
-            ->whereHas('produtos', function ($query) use ($sabor_id, $tamanho_id) {
-                $query->where('sabor_id', $sabor_id)
-                    ->where('tamanho_id', $tamanho_id);
-            })->get();
+            ->whereHas('produtos', $aplicarFiltroProduto)
+            ->get();
     }
 
     /**
      * @param Pedido $pedido
      * @param Produto $produto
+     * @param int|null $pedidoProdutoId
      * @return Produto
      */
-    public function marcarProdutoComoProduzido(Pedido $pedido, Produto $produto): Produto
+    public function marcarProdutoComoProduzido(Pedido $pedido, Produto $produto, ?int $pedidoProdutoId = null): Produto
     {
-        $pedido->produtos()->updateExistingPivot($produto, [
-            'produzido' => true
-        ]);
+        if ($pedidoProdutoId !== null) {
+            $item = PedidoProduto::query()
+                ->where('id', $pedidoProdutoId)
+                ->where('pedido_id', $pedido->id)
+                ->where('produto_id', $produto->id)
+                ->first();
+
+            if ($item === null) {
+                throw new InvalidArgumentException('O item informado não pertence a este pedido.');
+            }
+
+            $item->produzido = true;
+            $item->save();
+        } else {
+            $atualizados = PedidoProduto::query()
+                ->where('pedido_id', $pedido->id)
+                ->where('produto_id', $produto->id)
+                ->exists();
+
+            if (!$atualizados) {
+                throw new InvalidArgumentException('O produto informado não pertence a este pedido.');
+            }
+
+            $pedido->produtos()->updateExistingPivot($produto, [
+                'produzido' => true,
+            ]);
+        }
 
         $pedido->load('produtos');
         $this->marcarPedidoComoProduzido($pedido);

@@ -345,7 +345,7 @@
                 });
             },
 
-            async marcarProdutoComoFeito(pedido_id, produto_id) {
+            async marcarProdutoComoFeito(pedido_id, produto_id, pedido_produto_id = null) {
                 Swal.fire({
                     title: 'Marcar produto como feito?',
                     text: "Confirmar a produção deste produto?",
@@ -357,7 +357,7 @@
                     cancelButtonText: 'Cancelar'
                 }).then(async (result) => {
                     if (result.isConfirmed) {
-                        const ok = await marcarComoFeito(pedido_id, produto_id);
+                        const ok = await marcarComoFeito(pedido_id, produto_id, pedido_produto_id);
                         if (ok) {
                             await this.detalhesPedido(pedido_id);
                             await this.buscarPedidos();
@@ -459,11 +459,11 @@
 
                     try {
                         const endpoint = this.rota_pedidos ? `${this.rota_pedidos}/${pedido_id}/destroy` : `/vendas/pedidos/${pedido_id}/destroy`;
-                        await axios.post(endpoint);
+                        const response = await axios.post(endpoint);
 
                         window.Toast.fire({
-                            icon: 'success',
-                            title: 'Pedido excluído com sucesso!'
+                            icon: response?.data?.action === 'deactivated' ? 'info' : 'success',
+                            title: response?.data?.message || 'Pedido excluído com sucesso!'
                         });
 
                         await this.buscarPedidos();

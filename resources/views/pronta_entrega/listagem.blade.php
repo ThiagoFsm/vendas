@@ -106,7 +106,14 @@
                                 @{{ item.produto && item.produto.tipo_produto ? item.produto.tipo_produto.descricao : '-' }}
                             </td>
                             <td class="text-start">
-                                @{{ item.produto && item.produto.sabor ? item.produto.sabor.descricao : '-' }}
+                                <span>@{{ item.produto && item.produto.sabor ? item.produto.sabor.descricao : '-' }}</span>
+                                <span
+                                    v-if="item.produto && item.produto.ativo === false"
+                                    class="badge-vendas badge-vendas-neutral badge-vendas-sm ms-2"
+                                    title="Este produto está inativo no catálogo e não aparecerá em Novo Pedido"
+                                >
+                                    Produto inativo
+                                </span>
                             </td>
                             <td>
                                 @{{ item.produto && item.produto.tamanho ? item.produto.tamanho.descricao : '-' }}

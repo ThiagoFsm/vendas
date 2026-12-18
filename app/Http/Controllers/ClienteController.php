@@ -2,39 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cliente;
 use App\Models\Vendedor;
 use App\Services\ClienteService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class ClienteController extends Controller
 {
-    /**
-     * ${COMMENT}
-     *
-     * @var ClienteService
-     */
-    protected $clienteService;
-
-    /**
-     * @param ClienteService $clienteService
-     */
-    public function __construct(ClienteService $clienteService) {
-        $this->clienteService = $clienteService;
+    public function __construct(
+        private readonly ClienteService $clienteService
+    ) {
     }
 
-    /**
-     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
-     */
-    public function index()
+    public function index(Request $request): View|JsonResponse
     {
-        return view('clientes.index');
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json($this->clienteService->listarClientesPedidos());
+        }
+
+        $vendedores = Vendedor::orderBy('nome')->get(['id', 'nome']);
+
+        return view('clientes.index', compact('vendedores'));
     }
 
-    /**
-     * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\View\View
-     */
-    public function create()
+    public function create(): View
     {
         session()->forget('cliente_pendente_pedido');
         $dependencias = $this->clienteService->gerenciarDependencias();
@@ -42,11 +35,16 @@ class ClienteController extends Controller
         return view('clientes.create', compact('dependencias'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $dados = $request->validate([
             'nome' => 'required|string|max:255',
             'vendedor_id' => 'required|integer|exists:vendedores,id',
+        ], [
+            'nome.required' => 'Informe o nome do cliente.',
+            'nome.max' => 'O nome do cliente não pode ultrapassar 255 caracteres.',
+            'vendedor_id.required' => 'Selecione o vendedor responsável.',
+            'vendedor_id.exists' => 'O vendedor selecionado não foi encontrado.',
         ]);
 
         $vendedor = Vendedor::findOrFail($dados['vendedor_id']);
@@ -62,50 +60,5 @@ class ClienteController extends Controller
         ]);
 
         return redirect()->route('vendas.pedidos.create');
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @param  \App\Models\Cliente  $cliente
-     * @return \Illuminate\Http\Response
-     */
-    public function show(Cliente $cliente)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  \App\Models\Cliente  $cliente
-     * @return \Illuminate\Http\Response
-     */
-    public function edit(Cliente $cliente)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\Cliente  $cliente
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, Cliente $cliente)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  \App\Models\Cliente  $cliente
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy(Cliente $cliente)
-    {
-        //
     }
 }

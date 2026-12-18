@@ -192,14 +192,22 @@ class PedidoController extends Controller
             : Pedido::findOrFail($request->input('pedidoId') ?? $request->route('pedido') ?? $request->route('pedido_id'));
 
         try {
-            $this->pedidoService->excluirPedido($pedidoModel);
+            $resultado = $this->pedidoService->excluirPedido($pedidoModel);
         } catch (InvalidArgumentException $e) {
             return response()->json([
                 'message' => $e->getMessage(),
             ], 422);
         }
 
+        if ($resultado === 'inativado') {
+            return response()->json([
+                'action' => 'deactivated',
+                'message' => 'O pedido possuía itens já produzidos e foi inativado em vez de excluído. Os itens produzidos foram enviados para a Pronta Entrega.',
+            ]);
+        }
+
         return response()->json([
+            'action' => 'deleted',
             'message' => 'Pedido excluído com sucesso!'
         ]);
     }

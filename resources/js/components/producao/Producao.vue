@@ -4,7 +4,7 @@
     export default {
         name: "producao",
         props: {
-            sabores: {
+            tipos_produtos: {
                 type: Array,
                 default: () => [],
             },
@@ -14,11 +14,18 @@
             },
         },
         data() {
+            const primeiroTipo = this.tipos_produtos && this.tipos_produtos.length > 0 ? this.tipos_produtos[0] : null;
+            const primeiroSabor = primeiroTipo && Array.isArray(primeiroTipo.sabores) && primeiroTipo.sabores.length > 0
+                ? primeiroTipo.sabores[0]
+                : null;
+
             return {
-                saborSelecionadoId: this.sabores && this.sabores.length > 0 ? this.sabores[0].id : null,
+                tipoSelecionadoId: primeiroTipo ? primeiroTipo.id : null,
+                saborSelecionadoId: primeiroSabor ? primeiroSabor.id : null,
                 carregandoTamanhoId: null,
                 modal: false,
                 dadosModal: [],
+                tipoModal: '',
                 saborModal: '',
                 tamanhoModal: '',
                 termoPesquisa: '',
@@ -27,6 +34,15 @@
         },
 
         methods: {
+            selecionarTipo(tipoId) {
+                this.tipoSelecionadoId = tipoId;
+                const tipo = this.tipos_produtos.find(t => t.id === tipoId);
+                const primeiroSabor = tipo && Array.isArray(tipo.sabores) && tipo.sabores.length > 0
+                    ? tipo.sabores[0]
+                    : null;
+                this.saborSelecionadoId = primeiroSabor ? primeiroSabor.id : null;
+            },
+
             selecionarSabor(saborId) {
                 this.saborSelecionadoId = saborId;
             },
@@ -36,7 +52,7 @@
                 this.filtroProducao = '';
             },
 
-            async filtrarItens(sabor_id, sabor_descricao, tamanho_id, tamanho_descricao = '') {
+            async filtrarItens(tipo_produto_id, tipo_descricao, sabor_id, sabor_descricao, tamanho_id, tamanho_descricao = '') {
                 if (this.carregandoTamanhoId !== null) {
                     return;
                 }
@@ -47,14 +63,16 @@
                     const endpoint = this.rota_producao || '/vendas/producao';
                     const response = await axios.get(endpoint, {
                         params: {
+                            tipo_produto_id: tipo_produto_id,
                             sabor_id: sabor_id,
                             tamanho_id: tamanho_id,
                         },
                     });
                     if (response.status === 200 || response.status === 201) {
                         this.dadosModal = response?.data || [];
-                        this.saborModal = sabor_descricao;
-                        this.tamanhoModal = tamanho_descricao;
+                        this.tipoModal = tipo_descricao || '';
+                        this.saborModal = sabor_descricao || '';
+                        this.tamanhoModal = tamanho_descricao || '';
                         this.modal = true;
                     }
                 } catch (error) {
@@ -67,8 +85,8 @@
                 }
             },
 
-            async marcarProdutoComoFeito(pedido_id, produto_id) {
-                const ok = await marcarComoFeito(pedido_id, produto_id);
+            async marcarProdutoComoFeito(pedido_id, produto_id, pedido_produto_id = null) {
+                const ok = await marcarComoFeito(pedido_id, produto_id, pedido_produto_id);
                 if (!ok) {
                     return;
                 }
@@ -77,7 +95,12 @@
                     const pedido = this.dadosModal.find(p => p.id === pedido_id);
                     if (pedido && pedido.produtos) {
                         pedido.produtos
-                            .filter(pr => pr.id === produto_id)
+                            .filter(pr => {
+                                if (pedido_produto_id !== null && pr?.pivot?.id) {
+                                    return Number(pr.pivot.id) === Number(pedido_produto_id);
+                                }
+                                return pr.id === produto_id;
+                            })
                             .forEach(prod => {
                                 if (prod && prod.pivot) {
                                     this.$set(prod.pivot, 'produzido', true);
@@ -89,6 +112,7 @@
 
             fecharModal() {
                 this.modal = false;
+                this.tipoModal = '';
                 this.saborModal = '';
                 this.tamanhoModal = '';
                 this.limparFiltros();
@@ -96,12 +120,26 @@
         },
 
         computed: {
-            saborAtual() {
-                if (!this.sabores || this.sabores.length === 0) {
+            tipoAtual() {
+                if (!this.tipos_produtos || this.tipos_produtos.length === 0) {
                     return null;
                 }
 
-                return this.sabores.find(sabor => sabor.id === this.saborSelecionadoId) || this.sabores[0];
+                return this.tipos_produtos.find(tipo => tipo.id === this.tipoSelecionadoId) || this.tipos_produtos[0];
+            },
+
+            saboresTipoAtual() {
+                return this.tipoAtual && Array.isArray(this.tipoAtual.sabores)
+                    ? this.tipoAtual.sabores
+                    : [];
+            },
+
+            saborAtual() {
+                if (!this.saboresTipoAtual || this.saboresTipoAtual.length === 0) {
+                    return null;
+                }
+
+                return this.saboresTipoAtual.find(sabor => sabor.id === this.saborSelecionadoId) || this.saboresTipoAtual[0];
             },
 
             tamanhosSaborAtual() {
@@ -120,10 +158,12 @@
                 const itens = [];
                 this.dadosModal.forEach(pedido => {
                     if (Array.isArray(pedido.produtos)) {
-                        pedido.produtos.forEach(produto => {
+                        pedido.produtos.forEach((produto, idx) => {
+                            const pivotId = produto.pivot && produto.pivot.id ? produto.pivot.id : null;
                             itens.push({
-                                chave: `${pedido.id}-${produto.id}`,
+                                chave: pivotId ? `pivot-${pivotId}` : `${pedido.id}-${produto.id}-${idx}`,
                                 pedido_id: pedido.id,
+                                pivot_id: pivotId,
                                 cliente_nome: pedido.cliente?.nome || '-',
                                 produto: produto,
                             });
@@ -160,20 +200,16 @@
             },
 
             totalItens() {
-                if (!this.dadosModal || !Array.isArray(this.dadosModal)) return 0;
-                return this.dadosModal.reduce((acc, pedido) => {
-                    const qtd = pedido.produtos?.reduce((s, p) => s + Number(p.pivot?.quantidade || 0), 0) || 0;
-                    return acc + qtd;
+                return this.dadosModalFiltrados.reduce((acc, item) => {
+                    return acc + Number(item.produto?.pivot?.quantidade || 0);
                 }, 0);
             },
 
             totalItensFeitos() {
-                if (!this.dadosModal || !Array.isArray(this.dadosModal)) return 0;
-                return this.dadosModal.reduce((acc, pedido) => {
-                    const feitos = pedido.produtos?.reduce((s, p) => {
-                        return p.pivot?.produzido ? s + Number(p.pivot?.quantidade || 0) : s;
-                    }, 0) || 0;
-                    return acc + feitos;
+                return this.dadosModalFiltrados.reduce((acc, item) => {
+                    return item.produto?.pivot?.produzido
+                        ? acc + Number(item.produto?.pivot?.quantidade || 0)
+                        : acc;
                 }, 0);
             },
 

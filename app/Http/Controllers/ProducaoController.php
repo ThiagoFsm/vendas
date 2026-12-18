@@ -8,6 +8,7 @@ use App\Services\ProducaoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class ProducaoController extends Controller
 {
@@ -27,22 +28,24 @@ class ProducaoController extends Controller
         if ($request->ajax() || $request->wantsJson()) {
             $sabor_id = $request->input('sabor_id');
             $tamanho_id = $request->input('tamanho_id');
-            $pedidosFiltrados = $this->producaoService->filtarPedidos($sabor_id, $tamanho_id);
+            $tipo_produto_id = $request->input('tipo_produto_id');
+            $pedidosFiltrados = $this->producaoService->filtarPedidos($sabor_id, $tamanho_id, $tipo_produto_id);
 
             return response()->json($pedidosFiltrados);
         }
 
-        $sabores = $this->producaoService->listarSaboresComTamanhosAtivos();
+        $tiposProdutos = $this->producaoService->listarTiposProdutosComSaboresETamanhos();
 
-        return view('producao.index', compact('sabores'));
+        return view('producao.index', compact('tiposProdutos'));
     }
 
     /**
+     * @param Request $request
      * @param Produto $produto
      * @param Pedido $pedido
      * @return JsonResponse
      */
-    public function store(Produto $produto, Pedido $pedido): JsonResponse
+    public function store(Request $request, Produto $produto, Pedido $pedido): JsonResponse
     {
         if (!$pedido->ativo) {
             return response()->json([
@@ -50,7 +53,17 @@ class ProducaoController extends Controller
             ], 422);
         }
 
-        $produtoProduzido = $this->producaoService->marcarProdutoComoProduzido($pedido, $produto);
+        $pedidoProdutoId = $request->filled('pedido_produto_id')
+            ? (int) $request->input('pedido_produto_id')
+            : null;
+
+        try {
+            $produtoProduzido = $this->producaoService->marcarProdutoComoProduzido($pedido, $produto, $pedidoProdutoId);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         return response()->json($produtoProduzido);
     }

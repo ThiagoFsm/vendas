@@ -4,7 +4,7 @@
             <h2 class="page-title">Novo Cliente</h2>
             <p class="page-subtitle">Preencha os dados do cliente para iniciar o pedido</p>
         </div>
-        <a href="/vendas/pedidos" class="btn btn-outline-secondary px-4 text-black" style="border-radius: 8px;">
+        <a href="{{ route('vendas.pedidos.index') }}" class="btn btn-outline-secondary px-4 text-black" style="border-radius: 8px;">
             <i class="bi bi-arrow-left"></i> Voltar
         </a>
     </div>
@@ -16,7 +16,7 @@
                 <div class="row g-4">
                     <div class="col-md-6">
                         <label for="nome" class="form-label fw-bold text-dark">Nome do cliente</label>
-                        <input type="text" id="nome" name="nome" class="form-control border-2 bg-light" style="height: 48px; border-radius: 8px;" required>
+                        <input type="text" id="nome" name="nome" value="{{ old('nome') }}" class="form-control border-2 bg-light" style="height: 48px; border-radius: 8px;" required>
                     </div>
 
                     <div class="col-md-6">
@@ -25,7 +25,7 @@
                             <option value="">Selecione</option>
                             @if(isset($dependencias['vendedores']))
                                 @foreach($dependencias['vendedores'] as $vendedor)
-                                    <option value="{{ $vendedor['id'] }}">
+                                    <option value="{{ $vendedor['id'] }}" {{ (string) old('vendedor_id') === (string) $vendedor['id'] ? 'selected' : '' }}>
                                         {{ $vendedor['nome'] }}
                                     </option>
                                 @endforeach

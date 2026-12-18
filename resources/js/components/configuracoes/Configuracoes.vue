@@ -458,6 +458,8 @@ export default {
             } else if (tipo === 'pagina' && destinoUrl) {
                 this.permitirSaidaSemConfirmacao = true;
                 window.location.href = destinoUrl;
+            } else if (tipo === 'novo_item') {
+                this.executarAberturaModalNovoItem();
             }
         },
 
@@ -481,6 +483,8 @@ export default {
             } else if (tipo === 'pagina' && destinoUrl) {
                 this.permitirSaidaSemConfirmacao = true;
                 window.location.href = destinoUrl;
+            } else if (tipo === 'novo_item') {
+                this.executarAberturaModalNovoItem();
             }
         },
 
@@ -848,6 +852,17 @@ export default {
                 return false;
             }
 
+            const valorInvalido = this.valoresAlterados.find(item => item.valorNovo < 0 || item.valorNovo > 999999.99);
+            if (valorInvalido) {
+                window.Toast.fire({
+                    icon: 'warning',
+                    title: valorInvalido.valorNovo < 0
+                        ? `O valor de "${valorInvalido.sabor}" não pode ser negativo.`
+                        : `O valor de "${valorInvalido.sabor}" não pode ultrapassar R$ 999.999,99.`
+                });
+                return false;
+            }
+
             if (!forcarAtivacao) {
                 const mapaInativas = {};
                 const produtosAtivando = this.alteracoesPendentes.produtos.filter(p => p.ativo === true);
@@ -923,6 +938,15 @@ export default {
         },
 
         abrirModalNovoItem() {
+            if (this.totalAlteracoesPendentes > 0) {
+                this.abrirModalConfirmarValores({ tipo: 'novo_item' });
+                return;
+            }
+
+            this.executarAberturaModalNovoItem();
+        },
+
+        executarAberturaModalNovoItem() {
             const mapaAbaParaTipo = {
                 tipos: 'tipo_produto',
                 produtos: 'produto',

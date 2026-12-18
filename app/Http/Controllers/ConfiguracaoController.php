@@ -48,6 +48,19 @@ class ConfiguracaoController extends Controller
      */
     public function salvar(Request $request): JsonResponse
     {
+        $produtosEntrada = $request->input('produtos');
+        if (is_array($produtosEntrada)) {
+            foreach ($produtosEntrada as $idx => $item) {
+                if (is_array($item) && array_key_exists('valor_produto', $item) && $item['valor_produto'] !== null && $item['valor_produto'] !== '') {
+                    $valorNormalizado = $this->normalizarValorMonetario($item['valor_produto']);
+                    if ($valorNormalizado !== null) {
+                        $produtosEntrada[$idx]['valor_produto'] = $valorNormalizado;
+                    }
+                }
+            }
+            $request->merge(['produtos' => $produtosEntrada]);
+        }
+
         $dados = $request->validate([
             'tipoProdutos' => 'sometimes|array',
             'tipoProdutos.*.id' => 'required|integer|exists:tipo_produtos,id',
@@ -64,11 +77,15 @@ class ConfiguracaoController extends Controller
             'produtos' => 'sometimes|array',
             'produtos.*.id' => 'required|integer|exists:produtos,id',
             'produtos.*.ativo' => 'sometimes|boolean',
-            'produtos.*.valor_produto' => 'sometimes|nullable',
+            'produtos.*.valor_produto' => 'sometimes|nullable|numeric|min:0|max:999999.99',
 
             'ativar_dependencias' => 'sometimes|boolean',
             'tipos_sem_cascata' => 'sometimes|array',
             'tipos_sem_cascata.*' => 'integer|exists:tipo_produtos,id',
+        ], [
+            'produtos.*.valor_produto.numeric' => 'Informe um valor numérico válido para o produto.',
+            'produtos.*.valor_produto.min' => 'O valor do produto não pode ser negativo.',
+            'produtos.*.valor_produto.max' => 'O valor do produto não pode ultrapassar R$ 999.999,99.',
         ]);
 
         $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
@@ -341,7 +358,7 @@ class ConfiguracaoController extends Controller
                 'tipo_produto_id' => 'required|integer|exists:tipo_produtos,id',
                 'sabor_id' => 'required|integer|exists:sabores,id',
                 'tamanho_id' => 'required|integer|exists:tamanhos,id',
-                'valor_produto' => 'required|numeric|min:0',
+                'valor_produto' => 'required|numeric|min:0|max:999999.99',
                 'ativo' => 'sometimes|boolean',
             ], [
                 'tipo_produto_id.required' => 'Selecione o tipo de produto.',
@@ -350,6 +367,7 @@ class ConfiguracaoController extends Controller
                 'valor_produto.required' => 'Informe o valor do produto.',
                 'valor_produto.numeric' => 'Informe um valor numérico válido.',
                 'valor_produto.min' => 'O valor não pode ser negativo.',
+                'valor_produto.max' => 'O valor do produto não pode ultrapassar R$ 999.999,99.',
             ]);
 
             $validado['ativo'] = (bool) ($validado['ativo'] ?? true);
@@ -666,7 +684,7 @@ class ConfiguracaoController extends Controller
             return null;
         }
 
-        $limpo = trim(str_replace(['R$', ' '], '', $valor));
+        $limpo = trim(str_replace(['R$', ' ', "\xC2\xA0"], '', $valor));
         if ($limpo === '') {
             return null;
         }

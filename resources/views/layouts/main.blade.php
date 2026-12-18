@@ -218,6 +218,11 @@
             </a>
         </li>
         <li class="nav-item">
+            <a href="{{ route('vendas.clientes.index') }}" class="nav-link {{ request()->routeIs('vendas.clientes.*') || request()->is('vendas/clientes*') ? 'active' : '' }}">
+                <i class="bi bi-people"></i> Clientes
+            </a>
+        </li>
+        <li class="nav-item">
             <a href="{{ route('vendas.relatorios.index') }}" class="nav-link {{ request()->routeIs('vendas.relatorios.*') || request()->is('vendas/relatorios*') ? 'active' : '' }}">
                 <i class="bi bi-bar-chart-line"></i> Relatórios
             </a>

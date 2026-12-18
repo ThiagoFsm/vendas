@@ -16,7 +16,7 @@ class ProdutoRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if ($this->has('valor_produto') && is_string($this->valor_produto)) {
-            $limpo = trim(str_replace(['R$', ' '], '', $this->valor_produto));
+            $limpo = trim(str_replace(['R$', ' ', "\xC2\xA0"], '', $this->valor_produto));
             if (str_contains($limpo, ',')) {
                 $limpo = str_replace('.', '', $limpo);
                 $limpo = str_replace(',', '.', $limpo);
@@ -34,7 +34,7 @@ class ProdutoRequest extends FormRequest
             'tipo_produto_id' => 'required|integer|exists:tipo_produtos,id',
             'sabor_id' => 'required|integer|exists:sabores,id',
             'tamanho_id' => 'required|integer|exists:tamanhos,id',
-            'valor_produto' => 'required|numeric|min:0',
+            'valor_produto' => 'required|numeric|min:0|max:999999.99',
             'ativo' => 'sometimes|boolean',
             'ativar_dependencias' => 'sometimes|boolean',
         ];
@@ -78,6 +78,7 @@ class ProdutoRequest extends FormRequest
             'valor_produto.required' => 'O valor do produto é obrigatório.',
             'valor_produto.numeric' => 'O valor do produto deve ser um número válido.',
             'valor_produto.min' => 'O valor do produto não pode ser negativo.',
+            'valor_produto.max' => 'O valor do produto não pode ultrapassar R$ 999.999,99.',
         ];
     }
 }
