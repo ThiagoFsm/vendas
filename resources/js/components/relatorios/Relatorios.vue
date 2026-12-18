@@ -135,17 +135,6 @@ export default {
             return Number.isNaN(num) ? '-' : num;
         },
 
-        formatarData(dataStr) {
-            if (!dataStr) return '-';
-            if (typeof dataStr === 'string' && dataStr.includes('-')) {
-                const partes = dataStr.split('T')[0].split('-');
-                if (partes.length === 3) {
-                    return `${partes[2]}/${partes[1]}/${partes[0]}`;
-                }
-            }
-            return dataStr;
-        },
-
         formatarMoeda(valor) {
             const num = Number(valor) || 0;
             return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

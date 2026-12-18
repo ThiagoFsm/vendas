@@ -6,7 +6,7 @@
         </div>
     </div>
 
-    <div class="config-shell">
+    <div class="config-shell relatorio-shell">
         <!-- Menu Lateral de Abas -->
         <div class="config-tabs" role="tablist" aria-label="Abas de relatórios">
             <button
@@ -72,7 +72,6 @@
                                 <th>Nº Pedido</th>
                                 <th class="text-start">Cliente</th>
                                 <th class="text-start">Vendedor</th>
-                                <th>Data</th>
                                 <th>Pagamento</th>
                                 <th>Qtd</th>
                                 <th class="text-end">Valor Produtos</th>
@@ -85,20 +84,19 @@
                             </thead>
                             <tbody>
                             <tr v-if="pedidos.length === 0">
-                                <td colspan="12" class="text-center py-5 text-muted">
+                                <td colspan="11" class="text-center py-5 text-muted">
                                     Nenhum pedido ativo encontrado.
                                 </td>
                             </tr>
                             <tr v-else-if="pedidosFiltrados.length === 0">
-                                <td colspan="12" class="text-center py-5 text-muted">
+                                <td colspan="11" class="text-center py-5 text-muted">
                                     Nenhum pedido encontrado para "<strong>@{{ termoBuscaPedidos }}</strong>".
                                 </td>
                             </tr>
                             <tr v-else v-for="pedido in pedidosFiltrados" :key="pedido.id" class="text-center">
                                 <td class="fw-bold text-dark">#@{{ pedido.id }}</td>
-                                <td class="text-start">@{{ textoOuTraco(pedido.cliente) }}</td>
-                                <td class="text-start text-muted">@{{ textoOuTraco(pedido.vendedor) }}</td>
-                                <td>@{{ formatarData(pedido.data_entrega_retirada) }}</td>
+                                <td class="text-start relatorio-col-texto">@{{ textoOuTraco(pedido.cliente) }}</td>
+                                <td class="text-start text-muted relatorio-col-texto">@{{ textoOuTraco(pedido.vendedor) }}</td>
                                 <td>
                                     <span
                                         class="badge-vendas badge-vendas-sm"
@@ -118,7 +116,7 @@
                             </tbody>
                             <tfoot>
                             <tr class="text-center fw-bold">
-                                <td colspan="5" class="text-start">Total (@{{ pedidosFiltrados.length }} pedido(s))</td>
+                                <td colspan="4" class="text-start">Total (@{{ pedidosFiltrados.length }} pedido(s))</td>
                                 <td>@{{ totaisPedidos.quantidade_itens }}</td>
                                 <td class="text-end">@{{ formatarMoeda(totaisPedidos.valor_produtos) }}</td>
                                 <td class="text-end">@{{ formatarMoeda(totaisPedidos.valor_uber) }}</td>

@@ -1,9 +1,27 @@
+.relatorio-shell {
+    min-height: calc(100vh - 210px);
+
+    .config-tabs {
+        width: 155px;
+    }
+
+    .config-tab {
+        padding: 0.95rem 1rem;
+        font-size: 1.08rem;
+    }
+
+    .config-panel {
+        padding: 1.25rem;
+    }
+}
+
 .relatorio-table-wrapper {
+    flex: 1;
     border: 1.5px solid var(--vendas-border);
     border-radius: 10px;
     overflow: auto;
-    max-height: 58vh;
-    min-height: 220px;
+    max-height: 74vh;
+    min-height: 460px;
     background-color: #ffffff;
     scrollbar-width: thin;
     scrollbar-color: #cbd5e1 transparent;
@@ -29,19 +47,54 @@
 }
 
 .relatorio-table {
-    thead th,
+    width: 100%;
+
+    thead th {
+        font-size: 0.95rem;
+        letter-spacing: 0.2px;
+        line-height: 1.2;
+        white-space: normal;
+        vertical-align: middle;
+        padding: 0.7rem 0.5rem;
+    }
+
     tfoot td {
+        font-size: 1.02rem;
         white-space: nowrap;
-        padding: 0.8rem 0.9rem;
+        padding: 0.7rem 0.5rem;
     }
 
     tbody td {
+        font-size: 1.05rem;
         white-space: nowrap;
-        padding: 0.72rem 0.9rem;
+        padding: 0.65rem 0.5rem;
         border-bottom: 1px solid var(--vendas-border-light);
+
+        &.relatorio-col-texto {
+            white-space: normal;
+            word-break: break-word;
+        }
     }
 
     tbody tr:last-child td {
         border-bottom: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .relatorio-shell {
+        min-height: auto;
+
+        .config-tabs {
+            width: 100%;
+        }
+
+        .config-tab {
+            padding: 0.85rem 1.15rem;
+        }
+
+        .config-panel {
+            padding: 1.25rem 1rem;
+        }
     }
 }
