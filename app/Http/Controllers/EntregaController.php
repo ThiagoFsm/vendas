@@ -197,11 +197,15 @@ class EntregaController extends Controller
                 $diferencaUber = $valorUberNovo - $valorUberAnterior;
 
                 $novoTotal = max(0.0, round((float) $pedido->valor_total + $diferencaUber, 2));
+                $valorProdutos = max(0.0, round($novoTotal - $valorUberNovo, 2));
                 $valorAntecipado = (float) ($pedido->valor_antecipado ?? 0);
                 $novoRestante = max(0.0, round($novoTotal - $valorAntecipado, 2));
+                $novoEstorno = max(0.0, round($valorAntecipado - $novoTotal, 2));
 
+                $pedido->valor_produtos = $valorProdutos;
                 $pedido->valor_total = $novoTotal;
                 $pedido->valor_restante = $novoRestante;
+                $pedido->estorno = $novoEstorno;
                 $pedido->pago = $novoRestante <= 0.0;
                 $pedido->save();
             }

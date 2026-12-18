@@ -161,18 +161,30 @@ class PedidoService
         $dadosEntregaRetirada = is_array($dados['entrega_retirada'] ?? null) ? $dados['entrega_retirada'] : [];
         $tipoEntregaRetirada = is_string($dados['tipo_entrega_retirada'] ?? null) ? $dados['tipo_entrega_retirada'] : null;
 
+        $modalidade = $this->resolverModalidadeEntregaRetirada($dadosEntregaRetirada, $tipoEntregaRetirada);
+        $valorUber = $modalidade === 'uber'
+            ? round($this->normalizarValorMonetario($dadosEntregaRetirada['valor_uber'] ?? 0), 2)
+            : 0.0;
+
+        $valorTotal = $this->calcularValorTotalPedido($itens, $dadosEntregaRetirada, $tipoEntregaRetirada);
+        $valorProdutos = max(0.0, round($valorTotal - $valorUber, 2));
+
         $pedido = [];
         $pedido['cliente_id'] = $dados['cliente']['id'] ?? $dados['cliente_id'] ?? null;
         $pedido['quantidade_itens'] = array_sum(array_column($itens, 'quantidade'));
-        $pedido['valor_total'] = $this->calcularValorTotalPedido($itens, $dadosEntregaRetirada, $tipoEntregaRetirada);
+        $pedido['valor_produtos'] = $valorProdutos;
+        $pedido['valor_total'] = $valorTotal;
         $pedido['valor_antecipado'] = round($this->normalizarValorMonetario($dados['valor_antecipado'] ?? 0), 2);
-        $pedido['valor_restante'] = round((float) $pedido['valor_total'] - (float) $pedido['valor_antecipado'], 2);
+        $diferenca = round((float) $pedido['valor_total'] - (float) $pedido['valor_antecipado'], 2);
 
-        if ($pedido['valor_restante'] <= 0.00) {
+        if ($diferenca <= 0.00) {
             $pedido['pago'] = true;
             $pedido['valor_restante'] = 0.00;
+            $pedido['estorno'] = round(abs($diferenca), 2);
         } else {
             $pedido['pago'] = false;
+            $pedido['valor_restante'] = $diferenca;
+            $pedido['estorno'] = 0.00;
         }
 
         return $pedido;
@@ -343,6 +355,7 @@ class PedidoService
         }
 
         $pedido->valor_restante = 0.0;
+        $pedido->estorno = max(0.0, round((float) ($pedido->valor_antecipado ?? 0) - (float) $pedido->valor_total, 2));
         $pedido->pago = true;
         $pedido->save();
 
@@ -539,6 +552,10 @@ class PedidoService
             2
         );
         $pedidoAtualizar->valor_restante = 0.0;
+        $pedidoAtualizar->estorno = max(
+            0.0,
+            round((float) $pedidoAtualizar->valor_antecipado - (float) $pedidoAtualizar->valor_total, 2)
+        );
         $pedidoAtualizar->pago = true;
 
         return $pedidoAtualizar->save();

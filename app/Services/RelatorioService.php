@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Cliente;
+use App\Models\Entrega;
+use App\Models\Pedido;
+use App\Models\Retirada;
+use App\Models\Vendedor;
+use Illuminate\Support\Facades\DB;
+
+class RelatorioService
+{
+    /**
+     * Retorna os dados consolidados para a tela de Relatórios.
+     *
+     * @return array{
+     *     pedidos: list<array<string, mixed>>,
+     *     sobremesas: list<array<string, mixed>>
+     * }
+     */
+    public function obterDados(): array
+    {
+        return [
+            'pedidos' => $this->relatorioPedidos(),
+            'sobremesas' => $this->relatorioSobremesas(),
+        ];
+    }
+
+    /**
+     * Lista os pedidos ativos com suas informações financeiras, data de entrega/retirada e status de pagamento.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function relatorioPedidos(): array
+    {
+        return Pedido::query()
+            ->where('ativo', true)
+            ->with([
+                'cliente.vendedor',
+                'entrega_retirada',
+            ])
+            ->orderBy('id')
+            ->get()
+            ->map(function (Pedido $pedido): array {
+                $cliente = $pedido->getRelationValue('cliente');
+                $vendedor = $cliente instanceof Cliente ? $cliente->getRelationValue('vendedor') : null;
+                $entregaRetirada = $pedido->entrega_retirada;
+
+                $dataEntregaRetirada = ($entregaRetirada instanceof Entrega || $entregaRetirada instanceof Retirada)
+                    && !empty($entregaRetirada->data)
+                    ? (string) $entregaRetirada->data
+                    : null;
+
+                $valorUber = ($entregaRetirada instanceof Entrega
+                    && $entregaRetirada->valor_uber !== null
+                    && (float) $entregaRetirada->valor_uber > 0)
+                    ? round((float) $entregaRetirada->valor_uber, 2)
+                    : null;
+
+                $valorTotal = round((float) ($pedido->valor_total ?? 0), 2);
+                $valorProdutos = round((float) ($pedido->valor_produtos ?? max(0.0, $valorTotal - ($valorUber ?? 0.0))), 2);
+                $valorAntecipado = round((float) ($pedido->valor_antecipado ?? 0), 2);
+                $valorRestante = round((float) ($pedido->valor_restante ?? 0), 2);
+                $estorno = round((float) ($pedido->estorno ?? max(0.0, $valorAntecipado - $valorTotal)), 2);
+
+                return [
+                    'id' => (int) $pedido->id,
+                    'cliente' => $cliente instanceof Cliente ? $cliente->nome : null,
+                    'vendedor' => $vendedor instanceof Vendedor ? $vendedor->nome : null,
+                    'data_entrega_retirada' => $dataEntregaRetirada,
+                    'pago' => (bool) $pedido->pago,
+                    'quantidade_itens' => (int) $pedido->quantidade_itens,
+                    'valor_produtos' => $valorProdutos,
+                    'valor_uber' => $valorUber,
+                    'valor_antecipado' => $valorAntecipado,
+                    'valor_restante' => $valorRestante,
+                    'estorno' => $estorno,
+                    'valor_total' => $valorTotal,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Agrupa os itens de pedidos ativos por tipo de produto, sabor e tamanho,
+     * ordenados pela maior quantidade vendida.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function relatorioSobremesas(): array
+    {
+        return DB::table('pedido_produto')
+            ->join('pedidos', 'pedidos.id', '=', 'pedido_produto.pedido_id')
+            ->join('produtos', 'produtos.id', '=', 'pedido_produto.produto_id')
+            ->leftJoin('tipo_produtos', 'tipo_produtos.id', '=', 'produtos.tipo_produto_id')
+            ->leftJoin('sabores', 'sabores.id', '=', 'produtos.sabor_id')
+            ->leftJoin('tamanhos', 'tamanhos.id', '=', 'produtos.tamanho_id')
+            ->where('pedidos.ativo', true)
+            ->groupBy('produtos.id', 'tipo_produtos.descricao', 'sabores.descricao', 'tamanhos.descricao')
+            ->select([
+                'produtos.id as produto_id',
+                'tipo_produtos.descricao as tipo_produto',
+                'sabores.descricao as sabor',
+                'tamanhos.descricao as tamanho',
+                DB::raw('SUM(pedido_produto.quantidade) as quantidade'),
+            ])
+            ->orderByDesc('quantidade')
+            ->orderBy('tipo_produtos.descricao')
+            ->orderBy('sabores.descricao')
+            ->orderBy('tamanhos.descricao')
+            ->get()
+            ->map(static fn (object $row): array => [
+                'produto_id' => (int) $row->produto_id,
+                'tipo_produto' => $row->tipo_produto,
+                'sabor' => $row->sabor,
+                'tamanho' => $row->tamanho,
+                'quantidade' => (int) $row->quantidade,
+            ])
+            ->values()
+            ->all();
+    }
+}

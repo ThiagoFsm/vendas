@@ -7,6 +7,7 @@ use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ProducaoController;
 use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\ProntaEntregaController;
+use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\RetiradaController;
 use App\Http\Controllers\SaborController;
 use Illuminate\Support\Facades\Route;
@@ -104,6 +105,10 @@ Route::prefix('vendas')->name('vendas.')->group(function () {
         Route::get('/{retirada}', [RetiradaController::class, 'show'])->name('show');
         Route::post('/{retirada}/update', [RetiradaController::class, 'update'])->name('update');
         Route::post('/{retirada}/destroy', [RetiradaController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::prefix('relatorios')->name('relatorios.')->group(function () {
+        Route::get('/', [RelatorioController::class, 'index'])->name('index');
     });
 
     Route::prefix('configuracoes')->name('configuracoes.')->group(function () {

@@ -11,9 +11,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property int $id
  * @property int $cliente_id
  * @property int $quantidade_itens
+ * @property numeric $valor_produtos
  * @property numeric $valor_total
  * @property numeric|null $valor_antecipado
  * @property numeric|null $valor_restante
+ * @property numeric $estorno
  * @property boolean $pago
  * @property string $entrega_retirada_type
  * @property int $entrega_retirada_id
@@ -51,9 +53,11 @@ class Pedido extends Model
     protected $fillable = [
         'cliente_id',
         'quantidade_itens',
+        'valor_produtos',
         'valor_total',
         'valor_antecipado',
         'valor_restante',
+        'estorno',
         'pago',
         'entrega_retirada',
         'produzido',
