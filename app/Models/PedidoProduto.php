@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $pedido_id
  * @property int $produto_id
  * @property int $quantidade
+ * @property float $valor_unitario
  * @property bool $produzido
  * @property bool $pronta_entrega
  * @method static \Illuminate\Database\Eloquent\Builder<static>|PedidoProduto newModelQuery()
@@ -35,12 +36,14 @@ class PedidoProduto extends Model
         'pedido_id',
         'produto_id',
         'quantidade',
+        'valor_unitario',
         'produzido',
         'pronta_entrega',
     ];
 
     protected $casts = [
         'quantidade' => 'integer',
+        'valor_unitario' => 'float',
         'produzido' => 'boolean',
         'pronta_entrega' => 'boolean',
     ];

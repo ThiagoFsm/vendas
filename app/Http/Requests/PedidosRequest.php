@@ -79,12 +79,14 @@ class PedidosRequest extends FormRequest
             'cliente.vendedor_id' => 'required_without_all:pedidoId,cliente.id|nullable|integer|exists:vendedores,id',
 
             'pedido' => 'required|array|min:1',
+            'pedido.*.pivot_id' => 'sometimes|nullable|integer',
             'pedido.*.produto_id' => 'required|integer|exists:produtos,id',
             'pedido.*.produto' => 'sometimes|nullable|string',
             'pedido.*.sabor' => 'sometimes|nullable|string',
             'pedido.*.tamanho' => 'sometimes|nullable|string',
             'pedido.*.quantidade' => 'required|integer|min:1',
             'pedido.*.valor' => 'sometimes|numeric|min:0',
+            'pedido.*.valor_unitario' => 'sometimes|nullable|numeric|min:0',
             'pedido.*.produzido' => 'sometimes|boolean',
             'pedido.*.pronta_entrega' => 'sometimes|boolean',
 

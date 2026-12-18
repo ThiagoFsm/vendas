@@ -124,8 +124,8 @@ class PedidoController extends Controller
         $pedidoId = $pedidoId ?? ($dados['pedidoId'] ?? null);
         $isUpdate = (bool) $pedidoId;
 
-        $produtos = $this->pedidoService->prepararProdutosSalvar($dados['pedido'] ?? []);
-        $pedidoPreparado = $this->pedidoService->prepararPedidoSalvar($dados) ?? [];
+        $produtos = $this->pedidoService->prepararProdutosSalvar($dados['pedido'] ?? [], $isUpdate ? $pedidoId : null);
+        $pedidoPreparado = $this->pedidoService->prepararPedidoSalvar($dados, $produtos) ?? [];
         $tipoEntregaRetirada = $dados['tipo_entrega_retirada'] ?? null;
         $dadosEntregaRetirada = $dados['entrega_retirada'] ?? null;
 
@@ -191,7 +191,13 @@ class PedidoController extends Controller
             ? $pedido
             : Pedido::findOrFail($request->input('pedidoId') ?? $request->route('pedido') ?? $request->route('pedido_id'));
 
-        $this->pedidoService->excluirPedido($pedidoModel);
+        try {
+            $this->pedidoService->excluirPedido($pedidoModel);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         return response()->json([
             'message' => 'Pedido excluído com sucesso!'
@@ -270,7 +276,13 @@ class PedidoController extends Controller
 
     public function inativar(Pedido $pedido): JsonResponse
     {
-        $inativado = $this->pedidoService->inativarPedido($pedido);
+        try {
+            $inativado = $this->pedidoService->inativarPedido($pedido);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         return response()->json([
             'message' => $inativado ? 'Pedido inativado com sucesso!' : 'O pedido já está inativo.',

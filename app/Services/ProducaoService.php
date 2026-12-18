@@ -12,9 +12,9 @@ class ProducaoService
 {
     /**
      * Lista os sabores e tamanhos elegíveis para a tela de produção:
-     * - combinações com produto, tipo de produto, sabor e tamanho ativos no catálogo; OU
+     * - combinações com produto ativo no catálogo (`produtos.ativo = true`); OU
      * - combinações que possuam ao menos um item pendente de produção (produzido = false)
-     *   em um pedido ativo, mesmo que algum cadastro tenha sido inativado.
+     *   em um pedido ativo, mesmo que o produto tenha sido inativado posteriormente.
      *
      * Sabores sem nenhum tamanho elegível são descartados.
      *
@@ -23,15 +23,11 @@ class ProducaoService
     public function listarSaboresComTamanhosAtivos(): Collection
     {
         $filtroProdutoElegivel = function (Builder $query): void {
-            $query->where(function (Builder $q): void {
-                $q->where('produtos.ativo', true)
-                    ->whereHas('tipoProduto', fn (Builder $tp) => $tp->where('ativo', true))
-                    ->whereHas('sabor', fn (Builder $s) => $s->where('ativo', true))
-                    ->whereHas('tamanho', fn (Builder $t) => $t->where('ativo', true));
-            })->orWhereHas('pedidos', function (Builder $q): void {
-                $q->where('pedidos.ativo', true)
-                    ->where('pedido_produto.produzido', false);
-            });
+            $query->where('produtos.ativo', true)
+                ->orWhereHas('pedidos', function (Builder $q): void {
+                    $q->where('pedidos.ativo', true)
+                        ->where('pedido_produto.produzido', false);
+                });
         };
 
         return Sabor::query()
@@ -48,16 +44,14 @@ class ProducaoService
                 /** @var Collection<int, array{id: int, descricao: string, ativo: bool}> $tamanhos */
                 $tamanhos = $sabor->produtos
                     ->groupBy('tamanho_id')
-                    ->map(function (Collection $produtosDoTamanho) use ($sabor): array {
+                    ->map(function (Collection $produtosDoTamanho): array {
                         /** @var Produto $primeiroProduto */
                         $primeiroProduto = $produtosDoTamanho->first();
                         $tamanho = $primeiroProduto->tamanho;
 
-                        $catalogoAtivo = $sabor->ativo
-                            && $tamanho->ativo
-                            && $produtosDoTamanho->contains(
-                                fn (Produto $produto): bool => $produto->ativo && $produto->tipoProduto->ativo
-                            );
+                        $catalogoAtivo = $produtosDoTamanho->contains(
+                            fn (Produto $produto): bool => (bool) $produto->ativo
+                        );
 
                         return [
                             'id' => $tamanho->id,
@@ -68,10 +62,14 @@ class ProducaoService
                     ->sortBy('id')
                     ->values();
 
+                $saborComProdutoAtivo = $sabor->produtos->contains(
+                    fn (Produto $produto): bool => (bool) $produto->ativo
+                );
+
                 return [
                     'id' => $sabor->id,
                     'descricao' => $sabor->descricao,
-                    'ativo' => (bool) $sabor->ativo,
+                    'ativo' => $saborComProdutoAtivo,
                     'tamanhos' => $tamanhos,
                 ];
             })

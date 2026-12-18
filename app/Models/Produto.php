@@ -74,7 +74,7 @@ class Produto extends Model
     public function pedidos(): BelongsToMany
     {
         return $this->belongsToMany(Pedido::class, 'pedido_produto', 'produto_id', 'pedido_id')
-            ->withPivot('quantidade', 'produzido');
+            ->withPivot('id', 'quantidade', 'valor_unitario', 'produzido', 'pronta_entrega');
     }
 
     public function prontaEntregas(): HasMany

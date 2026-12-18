@@ -125,6 +125,10 @@
                 return Array.isArray(pedido?.produtos) && pedido.produtos.some(p => Boolean(p.pivot && p.pivot.pronta_entrega));
             },
 
+            pedidoRealizado(pedido) {
+                return Boolean(pedido?.entrega_retirada && pedido.entrega_retirada.realizada);
+            },
+
             aguardandoConfirmacao(pedido) {
                 if (!pedido) return false;
                 const ativo = pedido.ativo !== undefined ? Boolean(pedido.ativo) : true;
@@ -426,7 +430,21 @@
                 window.location.href = endpoint;
             },
 
-            excluirPedido(pedido_id) {
+            excluirPedido(pedidoOuId) {
+                const pedidoObj = typeof pedidoOuId === 'object' && pedidoOuId !== null ? pedidoOuId : null;
+                const pedido_id = pedidoObj ? pedidoObj.id : pedidoOuId;
+
+                if (pedidoObj && this.pedidoRealizado(pedidoObj)) {
+                    const acao = pedidoObj.entrega_retirada_type && pedidoObj.entrega_retirada_type.includes('Retirada')
+                        ? 'retirado'
+                        : 'entregue';
+                    window.Toast.fire({
+                        icon: 'warning',
+                        title: `Não é possível excluir um pedido que já foi ${acao}.`
+                    });
+                    return;
+                }
+
                 Swal.fire({
                     title: 'Excluir pedido?',
                     text: `Deseja realmente excluir o pedido #${pedido_id}? Esta ação não pode ser desfeita.`,

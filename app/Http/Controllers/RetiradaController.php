@@ -107,9 +107,7 @@ class RetiradaController extends Controller
             $dados['horas'] = null;
         }
 
-        if (!array_key_exists('realizada', $dados)) {
-            $dados['realizada'] = false;
-        }
+        $dados['realizada'] = (bool) ($dados['realizada'] ?? false);
 
         $retirada = Retirada::create($dados);
 
@@ -181,6 +179,12 @@ class RetiradaController extends Controller
 
         if (array_key_exists('horas', $dados) && empty($dados['horas'])) {
             $dados['horas'] = null;
+        }
+
+        if (!array_key_exists('realizada', $dados) || $dados['realizada'] === null) {
+            $dados['realizada'] = (bool) $retirada->realizada;
+        } else {
+            $dados['realizada'] = (bool) $dados['realizada'];
         }
 
         $retirada->load('pedido.produtos');

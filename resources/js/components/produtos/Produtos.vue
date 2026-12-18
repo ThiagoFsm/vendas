@@ -16,6 +16,7 @@ export default {
             modal: false,
             editando: false,
             produtoIdEditando: null,
+            produtoOriginalAtivo: true,
 
             // Filtros e busca
             termoPesquisa: '',
@@ -54,6 +55,21 @@ export default {
     computed: {
         hasFiltrosAtivos() {
             return Boolean(this.termoPesquisa || this.filtroTipo || this.filtroSabor || this.filtroStatus);
+        },
+
+        tipoProdutosDisponiveis() {
+            const lista = Array.isArray(this.dependencias.tipoProdutos) ? this.dependencias.tipoProdutos : [];
+            return lista.filter(item => item.ativo !== false || (this.editando && Number(item.id) === Number(this.form.tipo_produto_id)));
+        },
+
+        saboresDisponiveis() {
+            const lista = Array.isArray(this.dependencias.sabores) ? this.dependencias.sabores : [];
+            return lista.filter(item => item.ativo !== false || (this.editando && Number(item.id) === Number(this.form.sabor_id)));
+        },
+
+        tamanhosDisponiveis() {
+            const lista = Array.isArray(this.dependencias.tamanhos) ? this.dependencias.tamanhos : [];
+            return lista.filter(item => item.ativo !== false || (this.editando && Number(item.id) === Number(this.form.tamanho_id)));
         },
 
         produtosFiltrados() {
@@ -145,6 +161,7 @@ export default {
         abrirModalCriar() {
             this.editando = false;
             this.produtoIdEditando = null;
+            this.produtoOriginalAtivo = true;
             this.form = {
                 tipo_produto_id: '',
                 sabor_id: '',
@@ -158,6 +175,7 @@ export default {
         abrirModalEditar(produto) {
             this.editando = true;
             this.produtoIdEditando = produto.id;
+            this.produtoOriginalAtivo = Boolean(produto.ativo);
             this.form = {
                 tipo_produto_id: produto.tipo_produto_id,
                 sabor_id: produto.sabor_id,
@@ -280,7 +298,8 @@ export default {
                 return;
             }
 
-            if (this.form.ativo && !forcarAtivacao) {
+            const estaAtivandoNaEdicao = this.editando && !this.produtoOriginalAtivo && Boolean(this.form.ativo);
+            if (estaAtivandoNaEdicao && !forcarAtivacao) {
                 const inativas = this.obterDependenciasInativasLocal(
                     this.form.tipo_produto_id,
                     this.form.sabor_id,

@@ -103,27 +103,29 @@
                             <div class="config-item-info">
                                 <div class="config-item-name">@{{ tipo.descricao }}</div>
                                 <div
-                                    v-if="tipoSeraInativado(tipo)"
+                                    v-if="tipoSeraInativado(tipo) && (resumoInativacaoTipo(tipo.id).produtos > 0 || resumoInativacaoTipo(tipo.id).sabores > 0 || resumoInativacaoTipo(tipo.id).tamanhos > 0)"
                                     class="config-item-meta text-warning-emphasis"
                                     style="color: #b45309 !important;"
                                 >
                                     <i class="bi bi-exclamation-triangle me-1"></i>
                                     Ao salvar, também serão inativados
-                                    @{{ resumoVinculosTipo(tipo.id).produtos }} produto(s),
-                                    @{{ resumoVinculosTipo(tipo.id).sabores }} sabor(es) e
-                                    @{{ resumoVinculosTipo(tipo.id).tamanhos }} tamanho(s) vinculados.
-                                    <span v-if="resumoVinculosTipo(tipo.id).saboresMantidos > 0">
-                                        (@{{ resumoVinculosTipo(tipo.id).saboresMantidos }} sabor(es) compartilhado(s) permanecerão ativos por outro tipo ativo)
+                                    @{{ resumoInativacaoTipo(tipo.id).produtos }} produto(s),
+                                    @{{ resumoInativacaoTipo(tipo.id).sabores }} sabor(es) e
+                                    @{{ resumoInativacaoTipo(tipo.id).tamanhos }} tamanho(s) vinculados.
+                                    <span v-if="resumoInativacaoTipo(tipo.id).saboresMantidos > 0">
+                                        (@{{ resumoInativacaoTipo(tipo.id).saboresMantidos }} sabor(es) compartilhado(s) permanecerão ativos por outro tipo ativo)
                                     </span>
                                 </div>
                                 <div
-                                    v-else-if="tipoSeraAtivado(tipo) && totalSaboresInativosPorTipo(tipo.id) > 0"
+                                    v-else-if="tipoSeraAtivado(tipo) && (resumoAtivacaoTipo(tipo.id).produtos > 0 || resumoAtivacaoTipo(tipo.id).sabores > 0 || resumoAtivacaoTipo(tipo.id).tamanhos > 0)"
                                     class="config-item-meta"
                                     style="color: #2e8b57 !important;"
                                 >
                                     <i class="bi bi-check-circle me-1"></i>
                                     Ao salvar, também serão ativados
-                                    @{{ totalSaboresInativosPorTipo(tipo.id) }} sabor(es) vinculados.
+                                    @{{ resumoAtivacaoTipo(tipo.id).produtos }} produto(s),
+                                    @{{ resumoAtivacaoTipo(tipo.id).sabores }} sabor(es) e
+                                    @{{ resumoAtivacaoTipo(tipo.id).tamanhos }} tamanho(s) vinculados.
                                 </div>
                                 <div
                                     v-else-if="tipoAtivadoPorDependencia(tipo)"
@@ -131,7 +133,7 @@
                                     style="color: #2e8b57 !important;"
                                 >
                                     <i class="bi bi-diagram-3 me-1"></i>
-                                    Marcado como ativo por dependência de produto. Apenas as composições selecionadas serão ativadas.
+                                    Marcado como ativo por dependência de produto. Apenas o produto selecionado e suas dependências diretas serão ativados.
                                 </div>
                             </div>
                         </div>
@@ -231,15 +233,6 @@
                             </span>
                             <div class="config-item-info">
                                 <div class="config-item-name">@{{ sabor.descricao }}</div>
-                                <div
-                                    v-if="saborSeraInativado(sabor) && totalProdutosPorSabor(sabor.id) > 0"
-                                    class="config-item-meta"
-                                    style="color: #b45309 !important;"
-                                >
-                                    <i class="bi bi-exclamation-triangle me-1"></i>
-                                    Ao salvar, também serão inativados
-                                    @{{ totalProdutosPorSabor(sabor.id) }} produto(s) vinculados a este sabor.
-                                </div>
                             </div>
                         </div>
 
@@ -284,15 +277,6 @@
                             </span>
                             <div class="config-item-info">
                                 <div class="config-item-name">@{{ tamanho.descricao }}</div>
-                                <div
-                                    v-if="tamanhoSeraInativado(tamanho) && totalProdutosPorTamanho(tamanho.id) > 0"
-                                    class="config-item-meta"
-                                    style="color: #b45309 !important;"
-                                >
-                                    <i class="bi bi-exclamation-triangle me-1"></i>
-                                    Ao salvar, também serão inativados
-                                    @{{ totalProdutosPorTamanho(tamanho.id) }} produto(s) vinculados a este tamanho.
-                                </div>
                             </div>
                         </div>
 

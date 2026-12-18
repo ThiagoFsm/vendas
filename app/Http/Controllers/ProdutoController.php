@@ -54,57 +54,39 @@ class ProdutoController extends Controller
     /**
      * @param ProdutoRequest $request
      * @return JsonResponse
-     *
-     * @throws Throwable
      */
     public function store(ProdutoRequest $request): JsonResponse
     {
         $dados = $request->validated();
-        $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
         unset($dados['ativar_dependencias']);
 
         if (!isset($dados['ativo'])) {
             $dados['ativo'] = true;
         }
 
-        $dependenciasInativas = [];
-        if ((bool) $dados['ativo']) {
-            $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
-                (int) $dados['tipo_produto_id'],
-                (int) $dados['sabor_id'],
-                (int) $dados['tamanho_id']
-            );
+        $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+            (int) $dados['tipo_produto_id'],
+            (int) $dados['sabor_id'],
+            (int) $dados['tamanho_id']
+        );
 
-            if ($dependenciasInativas !== [] && !$ativarDependencias) {
-                return response()->json([
-                    'message' => 'Este produto possui dependências inativas. Deseja ativá-las também?',
-                    'requer_ativacao_dependencias' => true,
-                    'dependencias_inativas' => $dependenciasInativas,
-                ], 422);
-            }
+        if ($dependenciasInativas !== []) {
+            $lista = implode(', ', array_map(
+                static fn (array $dep): string => "{$dep['rotulo']} ({$dep['descricao']})",
+                $dependenciasInativas
+            ));
+
+            return response()->json([
+                'message' => "Não é possível cadastrar o produto porque existem dependências inativas: {$lista}.",
+            ], 422);
         }
 
-        $dependenciasAtivadas = ['tipo_produtos' => 0, 'sabores' => 0, 'tamanhos' => 0];
-
-        $produto = DB::transaction(function () use ($dados, $dependenciasInativas, &$dependenciasAtivadas): Produto {
-            if ($dependenciasInativas !== []) {
-                $dependenciasAtivadas = $this->catalogoDependenciaService->ativarDependencias($dependenciasInativas);
-            }
-
-            return Produto::create($dados);
-        });
-
+        $produto = Produto::create($dados);
         $produto->load(['tipoProduto', 'sabor', 'tamanho']);
 
-        $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($dependenciasAtivadas);
-        $mensagem = $resumoDependencias !== ''
-            ? "Produto cadastrado com sucesso! Também foram ativados: {$resumoDependencias}."
-            : 'Produto cadastrado com sucesso!';
-
         return response()->json([
-            'message' => $mensagem,
+            'message' => 'Produto cadastrado com sucesso!',
             'produto' => $produto,
-            'dependencias_ativadas' => $dependenciasAtivadas,
         ], 201);
     }
 
@@ -130,12 +112,44 @@ class ProdutoController extends Controller
         $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
         unset($dados['ativar_dependencias']);
 
-        $ficaraAtivo = array_key_exists('ativo', $dados)
-            ? (bool) $dados['ativo']
-            : (bool) $produto->ativo;
+        // Bloqueia trocar para uma nova dependência que esteja inativa.
+        $dependenciasAlteradasInativas = [];
+
+        if ((int) $dados['tipo_produto_id'] !== (int) $produto->tipo_produto_id) {
+            $tipo = TipoProduto::find((int) $dados['tipo_produto_id']);
+            if ($tipo && !$tipo->ativo) {
+                $dependenciasAlteradasInativas[] = "Tipo de Produto ({$tipo->descricao})";
+            }
+        }
+
+        if ((int) $dados['sabor_id'] !== (int) $produto->sabor_id) {
+            $sabor = Sabor::find((int) $dados['sabor_id']);
+            if ($sabor && !$sabor->ativo) {
+                $dependenciasAlteradasInativas[] = "Sabor ({$sabor->descricao})";
+            }
+        }
+
+        if ((int) $dados['tamanho_id'] !== (int) $produto->tamanho_id) {
+            $tamanho = Tamanho::find((int) $dados['tamanho_id']);
+            if ($tamanho && !$tamanho->ativo) {
+                $dependenciasAlteradasInativas[] = "Tamanho ({$tamanho->descricao})";
+            }
+        }
+
+        if ($dependenciasAlteradasInativas !== []) {
+            $lista = implode(', ', $dependenciasAlteradasInativas);
+
+            return response()->json([
+                'message' => "Não é possível vincular dependências inativas ao produto: {$lista}.",
+            ], 422);
+        }
+
+        $estaAtivando = !$produto->ativo
+            && array_key_exists('ativo', $dados)
+            && (bool) $dados['ativo'];
 
         $dependenciasInativas = [];
-        if ($ficaraAtivo) {
+        if ($estaAtivando) {
             $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
                 (int) $dados['tipo_produto_id'],
                 (int) $dados['sabor_id'],
@@ -176,7 +190,9 @@ class ProdutoController extends Controller
     }
 
     /**
-     * Alterna o status ativo/inativo do produto
+     * Alterna o status ativo/inativo do produto.
+     * - Desativar: sem cascata.
+     * - Ativar: verifica se tipo, sabor e tamanho estão ativos e exige confirmação para ativá-los.
      *
      * @param Request $request
      * @param Produto $produto

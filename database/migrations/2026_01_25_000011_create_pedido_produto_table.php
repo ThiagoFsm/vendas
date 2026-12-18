@@ -18,6 +18,7 @@ class CreatePedidoProdutoTable extends Migration
             $table->unsignedBigInteger('pedido_id');
             $table->unsignedBigInteger('produto_id');
             $table->integer('quantidade');
+            $table->decimal('valor_unitario', 10, 2)->default(0);
             $table->boolean('produzido')->default(false);
             $table->boolean('pronta_entrega')->default(false);
 

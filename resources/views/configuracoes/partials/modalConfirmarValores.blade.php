@@ -1,9 +1,9 @@
 <div v-if="modalConfirmarValores.aberto" v-cloak class="modal-overlay" style="z-index: 2100;">
-    <div class="modal-content-custom" style="max-width: 640px;">
+    <div class="modal-content-custom" style="max-width: 660px;">
         <div class="modal-header-custom">
             <h3>
                 <i class="bi bi-exclamation-triangle text-warning"></i>
-                <span>Alterações de Valores Pendentes</span>
+                <span>Alterações Pendentes</span>
             </h3>
             <span class="modal-close-btn" @click.prevent="fecharModalConfirmarValores" title="Continuar editando">
                 <i class="bi bi-x-lg"></i>
@@ -12,43 +12,59 @@
 
         <div class="modal-body-custom modal-body-scrollable p-4">
             <p class="mb-3" style="color: var(--vendas-text-body);">
-                <template v-if="valoresAlterados.length === 1">
-                    Você editou o valor de <strong>1 produto</strong> sem salvar. Deseja salvar essa alteração ou cancelar antes de continuar?
+                <template v-if="resumoAlteracoesPendentes.length === 1">
+                    Você possui <strong>1 alteração pendente</strong> sem salvar. Deseja salvar essa alteração ou cancelar antes de continuar?
                 </template>
                 <template v-else>
-                    Você editou os valores de <strong>@{{ valoresAlterados.length }} produtos</strong> sem salvar. Confira abaixo e escolha se deseja salvar ou cancelar:
+                    Você possui <strong>@{{ resumoAlteracoesPendentes.length }} alterações pendentes</strong> sem salvar. Confira abaixo e escolha se deseja salvar ou cancelar:
                 </template>
             </p>
 
             <div class="config-valores-resumo-box mb-3">
                 <div class="config-valores-resumo-titulo">
-                    <i class="bi bi-tag me-1"></i>
-                    @{{ valoresAlterados.length > 1 ? 'Sabores e valores editados:' : 'Sabor e valor editado:' }}
+                    <i class="bi bi-list-check me-1"></i>
+                    @{{ resumoAlteracoesPendentes.length > 1 ? 'Itens alterados:' : 'Item alterado:' }}
                 </div>
 
                 <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
                     <li
-                        v-for="item in valoresAlterados"
-                        :key="`valor-alterado-${item.id}`"
+                        v-for="item in resumoAlteracoesPendentes"
+                        :key="item.chave"
                         class="config-valores-resumo-item"
                     >
                         <div class="min-w-0">
-                            <div class="fw-bold" style="color: var(--vendas-text-title);">
-                                @{{ item.sabor }}
-                                <span v-if="item.tamanho" class="fw-semibold text-muted">(@{{ item.tamanho }})</span>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="badge-vendas badge-vendas-neutral badge-vendas-sm">
+                                    @{{ item.categoria }}
+                                </span>
+                                <span class="fw-bold" style="color: var(--vendas-text-title);">
+                                    @{{ item.titulo }}
+                                </span>
                             </div>
-                            <div v-if="item.tipo" class="small text-muted">
-                                @{{ item.tipo }}
+                            <div v-if="item.subtitulo" class="small text-muted mt-1">
+                                @{{ item.subtitulo }}
                             </div>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                        <div v-if="item.tipoAlteracao === 'valor'" class="d-flex align-items-center gap-2 flex-shrink-0">
                             <span class="text-muted text-decoration-line-through small">
-                                R$ @{{ item.valorOriginalFormatado }}
+                                R$ @{{ item.de }}
                             </span>
                             <i class="bi bi-arrow-right text-muted small"></i>
                             <span class="badge-vendas badge-vendas-primary badge-vendas-sm">
-                                R$ @{{ item.valorNovoFormatado }}
+                                R$ @{{ item.para }}
+                            </span>
+                        </div>
+                        <div v-else class="d-flex align-items-center gap-2 flex-shrink-0">
+                            <span class="text-muted small">
+                                @{{ item.de }}
+                            </span>
+                            <i class="bi bi-arrow-right text-muted small"></i>
+                            <span
+                                class="badge-vendas badge-vendas-sm"
+                                :class="item.paraAtivo ? 'badge-vendas-success' : 'badge-vendas-neutral'"
+                            >
+                                @{{ item.para }}
                             </span>
                         </div>
                     </li>
@@ -56,7 +72,7 @@
             </div>
 
             <p class="small text-muted mb-0">
-                Ao clicar em <strong>Cancelar alterações</strong>, os valores voltarão ao valor original antes de sair.
+                Ao clicar em <strong>Cancelar alterações</strong>, todos os itens voltarão ao estado original antes de sair.
             </p>
         </div>
 

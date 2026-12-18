@@ -117,6 +117,18 @@ export default {
             return '';
         },
 
+        tipoProdutosAtivosNovoItem() {
+            return this.tipoProdutos.filter(tipo => Boolean(this.snapshotOriginal.tipoProdutos[tipo.id]));
+        },
+
+        saboresAtivosNovoItem() {
+            return this.sabores.filter(sabor => Boolean(this.snapshotOriginal.sabores[sabor.id]));
+        },
+
+        tamanhosAtivosNovoItem() {
+            return this.tamanhos.filter(tamanho => Boolean(this.snapshotOriginal.tamanhos[tamanho.id]));
+        },
+
         produtosFiltrados() {
             return this.produtos.filter(produto => {
                 if (this.filtroTipoProduto && String(produto.tipo_produto_id) !== String(this.filtroTipoProduto)) {
@@ -218,6 +230,102 @@ export default {
             });
 
             return alterados;
+        },
+
+        resumoAlteracoesPendentes() {
+            const lista = [];
+
+            this.tipoProdutos.forEach(item => {
+                const eraAtivo = Boolean(this.snapshotOriginal.tipoProdutos[item.id]);
+                const ativoAtual = Boolean(item.ativo);
+                if (ativoAtual !== eraAtivo) {
+                    lista.push({
+                        chave: `tipo-${item.id}`,
+                        categoria: 'Tipo de Produto',
+                        titulo: item.descricao,
+                        subtitulo: '',
+                        tipoAlteracao: 'status',
+                        de: eraAtivo ? 'Ativo' : 'Inativo',
+                        para: ativoAtual ? 'Ativo' : 'Inativo',
+                        paraAtivo: ativoAtual
+                    });
+                }
+            });
+
+            this.sabores.forEach(item => {
+                const eraAtivo = Boolean(this.snapshotOriginal.sabores[item.id]);
+                const ativoAtual = Boolean(item.ativo);
+                if (ativoAtual !== eraAtivo) {
+                    lista.push({
+                        chave: `sabor-${item.id}`,
+                        categoria: 'Sabor',
+                        titulo: item.descricao,
+                        subtitulo: '',
+                        tipoAlteracao: 'status',
+                        de: eraAtivo ? 'Ativo' : 'Inativo',
+                        para: ativoAtual ? 'Ativo' : 'Inativo',
+                        paraAtivo: ativoAtual
+                    });
+                }
+            });
+
+            this.tamanhos.forEach(item => {
+                const eraAtivo = Boolean(this.snapshotOriginal.tamanhos[item.id]);
+                const ativoAtual = Boolean(item.ativo);
+                if (ativoAtual !== eraAtivo) {
+                    lista.push({
+                        chave: `tamanho-${item.id}`,
+                        categoria: 'Tamanho',
+                        titulo: item.descricao,
+                        subtitulo: '',
+                        tipoAlteracao: 'status',
+                        de: eraAtivo ? 'Ativo' : 'Inativo',
+                        para: ativoAtual ? 'Ativo' : 'Inativo',
+                        paraAtivo: ativoAtual
+                    });
+                }
+            });
+
+            this.produtos.forEach(item => {
+                const original = this.snapshotOriginal.produtos[item.id];
+                if (!original) return;
+
+                const sabor = item.sabor?.descricao || 'Sem sabor';
+                const tamanho = item.tamanho?.descricao ? ` (${item.tamanho.descricao})` : '';
+                const tipo = item.tipo_produto?.descricao || '';
+                const titulo = `${sabor}${tamanho}`;
+
+                const eraAtivo = Boolean(original.ativo);
+                const ativoAtual = Boolean(item.ativo);
+                if (ativoAtual !== eraAtivo) {
+                    lista.push({
+                        chave: `produto-status-${item.id}`,
+                        categoria: 'Produto',
+                        titulo,
+                        subtitulo: tipo,
+                        tipoAlteracao: 'status',
+                        de: eraAtivo ? 'Ativo' : 'Inativo',
+                        para: ativoAtual ? 'Ativo' : 'Inativo',
+                        paraAtivo: ativoAtual
+                    });
+                }
+
+                const valorAtual = this.parseValor(item.valor_editavel);
+                if (valorAtual !== null && Math.abs(valorAtual - original.valor) > 0.001) {
+                    lista.push({
+                        chave: `produto-valor-${item.id}`,
+                        categoria: 'Valor',
+                        titulo,
+                        subtitulo: tipo,
+                        tipoAlteracao: 'valor',
+                        de: this.formatarValor(original.valor),
+                        para: this.formatarValor(valorAtual),
+                        paraAtivo: false
+                    });
+                }
+            });
+
+            return lista;
         }
     },
 
@@ -268,7 +376,7 @@ export default {
         selecionarAba(abaId) {
             if (abaId === this.abaAtiva) return;
 
-            if (this.abaAtiva === 'valores' && this.valoresAlterados.length > 0) {
+            if (this.totalAlteracoesPendentes > 0) {
                 this.abrirModalConfirmarValores({
                     tipo: 'aba',
                     destinoAba: abaId
@@ -279,16 +387,7 @@ export default {
             this.aplicarTrocaAba(abaId);
         },
 
-        descartarAlteracoesValores() {
-            this.produtos.forEach(item => {
-                const original = this.snapshotOriginal.produtos[item.id];
-                if (!original) return;
-
-                this.$set(item, 'valor_editavel', this.formatarValor(original.valor));
-            });
-        },
-
-        cancelarAlteracoes() {
+        cancelarAlteracoes(silencioso = false) {
             this.tipoProdutos.forEach(item => {
                 if (Object.prototype.hasOwnProperty.call(this.snapshotOriginal.tipoProdutos, item.id)) {
                     this.$set(item, 'ativo', Boolean(this.snapshotOriginal.tipoProdutos[item.id]));
@@ -317,10 +416,12 @@ export default {
 
             this.tiposAtivadosPorDependencia = [];
 
-            window.Toast.fire({
-                icon: 'info',
-                title: 'Alterações descartadas.'
-            });
+            if (silencioso !== true) {
+                window.Toast.fire({
+                    icon: 'info',
+                    title: 'Alterações descartadas.'
+                });
+            }
         },
 
         abrirModalConfirmarValores({ tipo, destinoUrl = null, destinoAba = null }) {
@@ -349,7 +450,7 @@ export default {
             if (this.modalConfirmarValores.salvando) return;
 
             const { tipo, destinoUrl, destinoAba } = this.modalConfirmarValores;
-            this.descartarAlteracoesValores();
+            this.cancelarAlteracoes(true);
             this.fecharModalConfirmarValores();
 
             if (tipo === 'aba' && destinoAba) {
@@ -384,7 +485,7 @@ export default {
         },
 
         aoClicarLinkNavegacao(event) {
-            if (this.permitirSaidaSemConfirmacao || this.valoresAlterados.length === 0 || this.modalConfirmarValores.aberto) {
+            if (this.permitirSaidaSemConfirmacao || this.totalAlteracoesPendentes === 0 || this.modalConfirmarValores.aberto) {
                 return;
             }
 
@@ -413,7 +514,7 @@ export default {
         },
 
         aoAntesDeSairDaPagina(event) {
-            if (this.permitirSaidaSemConfirmacao || this.valoresAlterados.length === 0) {
+            if (this.permitirSaidaSemConfirmacao || this.totalAlteracoesPendentes === 0) {
                 return;
             }
 
@@ -447,14 +548,6 @@ export default {
             const tamanho = produto?.tamanho?.descricao || '';
             const base = [tipo, sabor].filter(Boolean).join(' - ');
             return tamanho ? `${base} (${tamanho})` : base;
-        },
-
-        formatarNomePorIds(tipoProdutoId, saborId, tamanhoId) {
-            const tipo = this.tipoProdutos.find(t => Number(t.id) === Number(tipoProdutoId));
-            const sabor = this.sabores.find(s => Number(s.id) === Number(saborId));
-            const tamanho = this.tamanhos.find(t => Number(t.id) === Number(tamanhoId));
-            const base = [tipo?.descricao, sabor?.descricao].filter(Boolean).join(' - ');
-            return tamanho?.descricao ? `${base} (${tamanho.descricao})` : base;
         },
 
         obterDependenciasInativasLocal(tipoProdutoId, saborId, tamanhoId) {
@@ -589,7 +682,7 @@ export default {
             });
         },
 
-        resumoVinculosTipo(tipoId) {
+        resumoInativacaoTipo(tipoId) {
             const tipoIdNum = Number(tipoId);
             const tiposAtivosRestantes = new Set(
                 this.tipoProdutos
@@ -598,6 +691,7 @@ export default {
             );
 
             const produtosDoTipo = this.produtos.filter(p => Number(p.tipo_produto_id) === tipoIdNum);
+            const produtosAtivosDoTipo = produtosDoTipo.filter(p => Boolean(p.ativo)).length;
             const saboresDoTipo = new Set(produtosDoTipo.map(p => Number(p.sabor_id)).filter(Boolean));
             const tamanhosDoTipo = new Set(produtosDoTipo.map(p => Number(p.tamanho_id)).filter(Boolean));
 
@@ -614,6 +708,9 @@ export default {
             let saboresInativar = 0;
             let saboresMantidos = 0;
             saboresDoTipo.forEach(id => {
+                const sabor = this.sabores.find(s => Number(s.id) === id);
+                if (!sabor || !Boolean(sabor.ativo)) return;
+
                 if (saboresEmOutroTipoAtivo.has(id)) {
                     saboresMantidos += 1;
                 } else {
@@ -623,46 +720,52 @@ export default {
 
             let tamanhosInativar = 0;
             tamanhosDoTipo.forEach(id => {
+                const tamanho = this.tamanhos.find(t => Number(t.id) === id);
+                if (!tamanho || !Boolean(tamanho.ativo)) return;
+
                 if (!tamanhosEmOutroTipoAtivo.has(id)) {
                     tamanhosInativar += 1;
                 }
             });
 
             return {
-                produtos: produtosDoTipo.length,
+                produtos: produtosAtivosDoTipo,
                 sabores: saboresInativar,
                 saboresMantidos,
                 tamanhos: tamanhosInativar
             };
         },
 
-        totalSaboresInativosPorTipo(tipoId) {
-            const saborIdsDoTipo = new Set(
-                this.produtos
-                    .filter(p => Number(p.tipo_produto_id) === Number(tipoId))
-                    .map(p => Number(p.sabor_id))
-                    .filter(Boolean)
-            );
+        resumoAtivacaoTipo(tipoId) {
+            const produtosDoTipo = this.produtos.filter(p => Number(p.tipo_produto_id) === Number(tipoId));
+            const saborIdsDoTipo = new Set(produtosDoTipo.map(p => Number(p.sabor_id)).filter(Boolean));
+            const tamanhoIdsDoTipo = new Set(produtosDoTipo.map(p => Number(p.tamanho_id)).filter(Boolean));
 
-            return this.sabores.filter(s => saborIdsDoTipo.has(Number(s.id)) && !Boolean(s.ativo)).length;
-        },
+            const produtosParaAtivar = produtosDoTipo.filter(p => {
+                const eraAtivo = Boolean(this.snapshotOriginal.produtos[p.id]?.ativo);
+                const sendoInativadoAgora = eraAtivo && !Boolean(p.ativo);
+                return !Boolean(p.ativo) && !sendoInativadoAgora;
+            }).length;
 
-        saborSeraInativado(sabor) {
-            const eraAtivo = Boolean(this.snapshotOriginal.sabores[sabor.id]);
-            return eraAtivo && !Boolean(sabor.ativo);
-        },
+            const saboresParaAtivar = this.sabores.filter(s => {
+                if (!saborIdsDoTipo.has(Number(s.id))) return false;
+                const eraAtivo = Boolean(this.snapshotOriginal.sabores[s.id]);
+                const sendoInativadoAgora = eraAtivo && !Boolean(s.ativo);
+                return !Boolean(s.ativo) && !sendoInativadoAgora;
+            }).length;
 
-        totalProdutosPorSabor(saborId) {
-            return this.produtos.filter(p => Number(p.sabor_id) === Number(saborId)).length;
-        },
+            const tamanhosParaAtivar = this.tamanhos.filter(t => {
+                if (!tamanhoIdsDoTipo.has(Number(t.id))) return false;
+                const eraAtivo = Boolean(this.snapshotOriginal.tamanhos[t.id]);
+                const sendoInativadoAgora = eraAtivo && !Boolean(t.ativo);
+                return !Boolean(t.ativo) && !sendoInativadoAgora;
+            }).length;
 
-        tamanhoSeraInativado(tamanho) {
-            const eraAtivo = Boolean(this.snapshotOriginal.tamanhos[tamanho.id]);
-            return eraAtivo && !Boolean(tamanho.ativo);
-        },
-
-        totalProdutosPorTamanho(tamanhoId) {
-            return this.produtos.filter(p => Number(p.tamanho_id) === Number(tamanhoId)).length;
+            return {
+                produtos: produtosParaAtivar,
+                sabores: saboresParaAtivar,
+                tamanhos: tamanhosParaAtivar
+            };
         },
 
         aplicarDados(dados) {
@@ -785,7 +888,7 @@ export default {
                 const payload = {
                     ...this.alteracoesPendentes,
                     ativar_dependencias: forcarAtivacao,
-                    tipos_sem_cascata_sabores: this.tiposAtivadosPorDependencia
+                    tipos_sem_cascata: this.tiposAtivadosPorDependencia
                 };
                 const response = await axios.post(endpoint, payload);
 
@@ -846,9 +949,7 @@ export default {
             this.criandoItem = false;
         },
 
-        async salvarNovoItem(ativarDependencias = false) {
-            const forcarAtivacao = ativarDependencias === true;
-
+        async salvarNovoItem() {
             if (this.novoItem.tipo_item === 'produto') {
                 const valorVazio = this.novoItem.valor_produto === '' || this.novoItem.valor_produto === null || this.novoItem.valor_produto === undefined;
                 if (!this.novoItem.tipo_produto_id || !this.novoItem.sabor_id || !this.novoItem.tamanho_id || valorVazio) {
@@ -857,27 +958,6 @@ export default {
                         title: 'Preencha todos os campos obrigatórios do produto.'
                     });
                     return;
-                }
-
-                if (this.novoItem.ativo && !forcarAtivacao) {
-                    const inativas = this.obterDependenciasInativasLocal(
-                        this.novoItem.tipo_produto_id,
-                        this.novoItem.sabor_id,
-                        this.novoItem.tamanho_id
-                    );
-
-                    if (inativas.length > 0) {
-                        this.abrirModalDependencias({
-                            tituloProduto: this.formatarNomePorIds(
-                                this.novoItem.tipo_produto_id,
-                                this.novoItem.sabor_id,
-                                this.novoItem.tamanho_id
-                            ),
-                            dependencias: inativas,
-                            onConfirmar: () => this.salvarNovoItem(true)
-                        });
-                        return;
-                    }
                 }
             } else if (!this.novoItem.descricao || !this.novoItem.descricao.trim()) {
                 window.Toast.fire({
@@ -890,11 +970,7 @@ export default {
             this.criandoItem = true;
             try {
                 const endpoint = this.rota_novo_item || '/vendas/configuracoes/novo-item';
-                const payload = {
-                    ...this.novoItem,
-                    ativar_dependencias: forcarAtivacao
-                };
-                const response = await axios.post(endpoint, payload);
+                const response = await axios.post(endpoint, this.novoItem);
 
                 if (response.data?.dados) {
                     this.aplicarDados(response.data.dados);
@@ -907,19 +983,6 @@ export default {
 
                 this.fecharModalNovoItem();
             } catch (error) {
-                if (error.response?.status === 422 && error.response?.data?.requer_ativacao_dependencias) {
-                    this.abrirModalDependencias({
-                        tituloProduto: this.formatarNomePorIds(
-                            this.novoItem.tipo_produto_id,
-                            this.novoItem.sabor_id,
-                            this.novoItem.tamanho_id
-                        ),
-                        dependencias: error.response.data.dependencias_inativas || [],
-                        onConfirmar: () => this.salvarNovoItem(true)
-                    });
-                    return;
-                }
-
                 const erros = error.response?.data?.errors;
                 const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
                 const msg = primeiroErro || error.response?.data?.message || 'Erro ao cadastrar item.';

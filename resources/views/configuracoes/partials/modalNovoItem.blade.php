@@ -62,8 +62,8 @@
                             style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                         >
                             <option value="">Selecione o tipo de produto...</option>
-                            <option v-for="tipo in tipoProdutos" :key="tipo.id" :value="tipo.id">
-                                @{{ tipo.descricao }}@{{ tipo.ativo === false ? ' (Inativo)' : '' }}
+                            <option v-for="tipo in tipoProdutosAtivosNovoItem" :key="tipo.id" :value="tipo.id">
+                                @{{ tipo.descricao }}
                             </option>
                         </select>
                     </div>
@@ -80,8 +80,8 @@
                             style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                         >
                             <option value="">Selecione o sabor...</option>
-                            <option v-for="sabor in sabores" :key="sabor.id" :value="sabor.id">
-                                @{{ sabor.descricao }}@{{ sabor.ativo === false ? ' (Inativo)' : '' }}
+                            <option v-for="sabor in saboresAtivosNovoItem" :key="sabor.id" :value="sabor.id">
+                                @{{ sabor.descricao }}
                             </option>
                         </select>
                     </div>
@@ -98,8 +98,8 @@
                             style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                         >
                             <option value="">Selecione o tamanho...</option>
-                            <option v-for="tamanho in tamanhos" :key="tamanho.id" :value="tamanho.id">
-                                @{{ tamanho.descricao }}@{{ tamanho.ativo === false ? ' (Inativo)' : '' }}
+                            <option v-for="tamanho in tamanhosAtivosNovoItem" :key="tamanho.id" :value="tamanho.id">
+                                @{{ tamanho.descricao }}
                             </option>
                         </select>
                     </div>

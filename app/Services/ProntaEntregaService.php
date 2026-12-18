@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Entrega;
 use App\Models\Pedido;
 use App\Models\ProntaEntrega;
+use App\Models\Retirada;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -114,11 +116,17 @@ class ProntaEntregaService
     }
 
     /**
-     * Envia todos os itens já produzidos de um pedido para a tabela pronta_entregas.
+     * Envia todos os itens já produzidos de um pedido para a tabela pronta_entregas,
+     * exceto quando a entrega/retirada do pedido já foi realizada.
      */
     public function enviarItensProduzidosDoPedido(Pedido $pedido): void
     {
-        $pedido->load('produtos');
+        $pedido->load(['produtos', 'entrega_retirada']);
+
+        $entregaRetirada = $pedido->entrega_retirada;
+        if (($entregaRetirada instanceof Entrega || $entregaRetirada instanceof Retirada) && $entregaRetirada->realizada) {
+            return;
+        }
 
         foreach ($pedido->produtos as $produto) {
             $produzido = (bool) ($produto->pivot->produzido ?? false);

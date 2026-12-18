@@ -233,11 +233,16 @@ body {
         color: var(--vendas-danger);
         border: 1.5px solid #fca5a5;
 
-        &:hover {
+        &:hover:not(:disabled) {
             background-color: var(--vendas-danger-soft);
             border-color: var(--vendas-danger);
             color: var(--vendas-danger-text);
         }
+    }
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
     }
 }
 

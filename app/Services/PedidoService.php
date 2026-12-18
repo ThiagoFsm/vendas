@@ -89,9 +89,6 @@ class PedidoService
     {
         $produtosAtivos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
             ->where('ativo', true)
-            ->whereHas('tipoProduto', fn ($query) => $query->where('ativo', true))
-            ->whereHas('sabor', fn ($query) => $query->where('ativo', true))
-            ->whereHas('tamanho', fn ($query) => $query->where('ativo', true))
             ->get();
 
         $dependencias = [];
@@ -149,15 +146,16 @@ class PedidoService
 
     /**
      * @param array<string, mixed>|null $dados
+     * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}>|null $produtosPreparados
      * @return array<string, mixed>|null
      */
-    public function prepararPedidoSalvar($dados): ?array
+    public function prepararPedidoSalvar($dados, ?array $produtosPreparados = null): ?array
     {
         if (is_null($dados)) {
             return null;
         }
 
-        $itens = is_array($dados['pedido'] ?? null) ? $dados['pedido'] : [];
+        $itens = $produtosPreparados ?? (is_array($dados['pedido'] ?? null) ? $dados['pedido'] : []);
         $dadosEntregaRetirada = is_array($dados['entrega_retirada'] ?? null) ? $dados['entrega_retirada'] : [];
         $tipoEntregaRetirada = is_string($dados['tipo_entrega_retirada'] ?? null) ? $dados['tipo_entrega_retirada'] : null;
 
@@ -191,7 +189,7 @@ class PedidoService
     }
 
     /**
-     * Calcula o valor total do pedido no backend: soma dos produtos (valor_produto * quantidade)
+     * Calcula o valor total do pedido no backend: soma dos produtos (valor_unitario * quantidade)
      * acrescida do valor do Uber apenas quando a modalidade for "uber".
      *
      * @param array<int, array<string, mixed>> $itens
@@ -199,20 +197,27 @@ class PedidoService
      */
     private function calcularValorTotalPedido(array $itens, array $dadosEntregaRetirada, ?string $tipoEntregaRetirada): float
     {
-        $produtoIds = array_values(array_unique(array_filter(
-            array_map(static fn (array $item): int => (int) ($item['produto_id'] ?? 0), $itens),
+        $produtoIdsSemValor = array_values(array_unique(array_filter(
+            array_map(
+                static fn (array $item): int => array_key_exists('valor_unitario', $item) && $item['valor_unitario'] !== null
+                    ? 0
+                    : (int) ($item['produto_id'] ?? 0),
+                $itens
+            ),
             static fn (int $id): bool => $id > 0
         )));
 
-        $valoresProdutos = empty($produtoIds)
+        $valoresProdutos = empty($produtoIdsSemValor)
             ? collect()
-            : Produto::whereIn('id', $produtoIds)->pluck('valor_produto', 'id');
+            : Produto::whereIn('id', $produtoIdsSemValor)->pluck('valor_produto', 'id');
 
         $totalProdutos = 0.0;
         foreach ($itens as $item) {
             $produtoId = (int) ($item['produto_id'] ?? 0);
             $quantidade = (int) ($item['quantidade'] ?? 0);
-            $valorUnitario = (float) ($valoresProdutos->get($produtoId) ?? 0.0);
+            $valorUnitario = array_key_exists('valor_unitario', $item) && $item['valor_unitario'] !== null
+                ? (float) $item['valor_unitario']
+                : (float) ($valoresProdutos->get($produtoId) ?? 0.0);
 
             $totalProdutos += $valorUnitario * $quantidade;
         }
@@ -229,7 +234,7 @@ class PedidoService
      * @param array<string, mixed> $pedidoPreparado
      * @param array<string, mixed>|null $dadosEntregaRetirada
      * @param string|null $tipoEntregaRetirada
-     * @param array<int, array{produto_id: int, quantidade: int, produzido: bool|null, pronta_entrega: bool}> $produtos
+     * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
      * @param array<string, mixed>|null $dadosCliente
      * @return Pedido
      * @throws Throwable
@@ -287,6 +292,7 @@ class PedidoService
                         'pedido_id' => $pedido->id,
                         'produto_id' => $item['produto_id'],
                         'quantidade' => $item['quantidade'],
+                        'valor_unitario' => $item['valor_unitario'],
                         'produzido' => $produzido,
                         'pronta_entrega' => $ehProntaEntrega,
                     ];
@@ -312,25 +318,54 @@ class PedidoService
     }
 
     /**
+     * Prepara os itens do pedido resolvendo o valor_unitario autoritativo no backend:
+     * - Itens existentes na edição (pivot_id válido daquele pedido e mesmo produto) preservam seu valor_unitario histórico.
+     * - Itens novos recebem o valor_produto vigente no catálogo.
+     *
      * @param array<int, array<string, mixed>>|null $dadosPedido
-     * @return array<int, array{produto_id: int, quantidade: int, produzido: bool|null, pronta_entrega: bool}>
+     * @param int|string|null $pedidoId
+     * @return array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}>
      */
-    public function prepararProdutosSalvar($dadosPedido): array
+    public function prepararProdutosSalvar($dadosPedido, $pedidoId = null): array
     {
-        if (is_null($dadosPedido)) {
+        if (is_null($dadosPedido) || empty($dadosPedido)) {
             return [];
         }
 
+        $produtoIds = array_values(array_unique(array_filter(
+            array_map(static fn (array $item): int => (int) ($item['produto_id'] ?? 0), $dadosPedido),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        $valoresCatalogo = empty($produtoIds)
+            ? collect()
+            : Produto::whereIn('id', $produtoIds)->pluck('valor_produto', 'id');
+
+        $pivotsExistentes = !is_null($pedidoId)
+            ? PedidoProduto::where('pedido_id', $pedidoId)->get()->keyBy('id')
+            : collect();
+
         $itens = [];
         foreach ($dadosPedido as $produto) {
+            $produtoId = (int) $produto['produto_id'];
+            $pivotId = !empty($produto['pivot_id']) ? (int) $produto['pivot_id'] : null;
             $ehProntaEntrega = !empty($produto['pronta_entrega']);
             $produzido = $ehProntaEntrega
                 ? true
                 : (array_key_exists('produzido', $produto) ? !empty($produto['produzido']) : null);
 
+            $pivotExistente = $pivotId !== null ? $pivotsExistentes->get($pivotId) : null;
+            if ($pivotExistente instanceof PedidoProduto && (int) $pivotExistente->produto_id === $produtoId) {
+                $valorUnitario = round((float) $pivotExistente->valor_unitario, 2);
+            } else {
+                $valorUnitario = round((float) ($valoresCatalogo->get($produtoId) ?? 0.0), 2);
+            }
+
             $itens[] = [
-                'produto_id' => (int) $produto['produto_id'],
+                'pivot_id' => $pivotId,
+                'produto_id' => $produtoId,
                 'quantidade' => (int) $produto['quantidade'],
+                'valor_unitario' => $valorUnitario,
                 'produzido' => $produzido,
                 'pronta_entrega' => $ehProntaEntrega,
             ];
@@ -367,7 +402,7 @@ class PedidoService
      * @param array<string, mixed> $pedidoPreparado
      * @param array<string, mixed>|null $dadosEntregaRetirada
      * @param string|null $tipoEntregaRetirada
-     * @param array<int, array{produto_id: int, quantidade: int, produzido: bool|null, pronta_entrega: bool}> $produtos
+     * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
      * @return Pedido
      * @throws Throwable
      */
@@ -434,6 +469,7 @@ class PedidoService
                     'pedido_id' => $pedido->id,
                     'produto_id' => $pid,
                     'quantidade' => $qtd,
+                    'valor_unitario' => $item['valor_unitario'],
                     'produzido' => $produzido,
                     'pronta_entrega' => $ehProntaEntrega,
                 ];
@@ -487,9 +523,23 @@ class PedidoService
         });
     }
 
+    public function pedidoEntregaRetiradaRealizada(Pedido $pedido): bool
+    {
+        $pedido->loadMissing('entrega_retirada');
+        $entregaRetirada = $pedido->entrega_retirada;
+
+        return ($entregaRetirada instanceof Entrega || $entregaRetirada instanceof Retirada)
+            && (bool) $entregaRetirada->realizada;
+    }
+
     public function excluirPedido(Pedido $pedido): bool
     {
         return DB::transaction(function () use ($pedido) {
+            if ($this->pedidoEntregaRetiradaRealizada($pedido)) {
+                $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
+                throw new InvalidArgumentException("Não é possível excluir um pedido que já foi {$acao}.");
+            }
+
             if ($pedido->ativo) {
                 $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedido);
             }
@@ -504,6 +554,11 @@ class PedidoService
     public function inativarPedido(Pedido $pedido): bool
     {
         return DB::transaction(function () use ($pedido) {
+            if ($this->pedidoEntregaRetiradaRealizada($pedido)) {
+                $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
+                throw new InvalidArgumentException("Não é possível inativar um pedido que já foi {$acao}.");
+            }
+
             if (!$pedido->ativo) {
                 return false;
             }

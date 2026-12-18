@@ -23,7 +23,7 @@
     <div class="col-lg-2 col-md-6 text-center">
         <label for="valor_uber" class="form-label small fw-bold text-muted">Valor R$</label>
         <input type="text" id="valor_uber" name="valor_uber" class="form-control border-2 text-center"
-               v-model="uber.valor_uber" style="height: 48px; border-radius: 8px; font-size: 18px" v-money="$dinheiro">
+               v-model.lazy="uber.valor_uber" style="height: 48px; border-radius: 8px; font-size: 18px" v-money="$dinheiro">
     </div>
     <div class="col-lg-4 col-md-4 text-center">
         <label for="data" class="form-label small fw-bold text-muted">Data</label>

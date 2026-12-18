@@ -6,7 +6,7 @@
         </div>
         <div class="d-flex align-items-center gap-2">
             <button
-                v-if="isEditing && pedidoAtivo"
+                v-if="isEditing && pedidoAtivo && !pedidoRealizado"
                 type="button"
                 @click.prevent="inativarPedido"
                 :disabled="salvando"

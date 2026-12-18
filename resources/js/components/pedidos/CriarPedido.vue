@@ -6,6 +6,7 @@ export default {
         return {
             isEditing: false,
             pedidoAtivo: true,
+            pedidoRealizado: false,
             isLoading: false,
             salvando: false,
             cliente: null,
@@ -249,6 +250,7 @@ export default {
                 if (!pedido) return;
 
                 this.pedidoAtivo = pedido.ativo !== undefined ? Boolean(pedido.ativo) : true;
+                this.pedidoRealizado = Boolean(pedido.entrega_retirada && pedido.entrega_retirada.realizada);
 
                 if (pedido.cliente) {
                     this.cliente = {
@@ -261,7 +263,12 @@ export default {
                     const mapaOriginalPE = {};
                     this.itens_pedido = pedido.produtos.map(p => {
                         const qtd = p.pivot ? Number(p.pivot.quantidade) : 1;
-                        const unitVal = Number(p.valor_produto) || 0;
+                        const pivotValorUnitario = p.pivot && p.pivot.valor_unitario !== undefined && p.pivot.valor_unitario !== null
+                            ? Number(p.pivot.valor_unitario)
+                            : null;
+                        const unitVal = pivotValorUnitario !== null && !Number.isNaN(pivotValorUnitario)
+                            ? pivotValorUnitario
+                            : (Number(p.valor_produto) || 0);
                         const ehProntaEntrega = p.pivot ? Boolean(p.pivot.pronta_entrega) : false;
 
                         if (ehProntaEntrega) {
@@ -269,6 +276,7 @@ export default {
                         }
 
                         return {
+                            pivot_id: p.pivot && p.pivot.id ? Number(p.pivot.id) : null,
                             produto_id: p.id,
                             produto: p.tipo_produto ? p.tipo_produto.descricao : (p.descricao || ''),
                             sabor: p.sabor ? p.sabor.descricao : '',
@@ -276,7 +284,8 @@ export default {
                             quantidade: qtd,
                             produzido: p.pivot ? !!p.pivot.produzido : false,
                             pronta_entrega: ehProntaEntrega,
-                            valor: qtd * unitVal
+                            valor_unitario: unitVal,
+                            valor: Number((qtd * unitVal).toFixed(2))
                         };
                     });
                     this.prontaEntregaOriginalPedido = mapaOriginalPE;
@@ -355,31 +364,35 @@ export default {
         },
 
         inserirOuSomarItem(produtoEncontrado, qtd, produzido, prontaEntrega) {
-            const valorTotal = qtd * Number(produtoEncontrado.valor_produto);
+            const unitVal = Number(produtoEncontrado.valor_produto) || 0;
+            const valorTotal = Number((qtd * unitVal).toFixed(2));
             const itemExistente = this.itens_pedido.find(
                 i => Number(i.produto_id) === Number(produtoEncontrado.id) &&
                     Boolean(i.pronta_entrega) === Boolean(prontaEntrega) &&
-                    Boolean(i.produzido) === Boolean(produzido)
+                    Boolean(i.produzido) === Boolean(produzido) &&
+                    Math.abs((Number(i.valor_unitario) || 0) - unitVal) < 0.001
             );
 
             if (itemExistente) {
                 this.$set(itemExistente, 'quantidade', Number(itemExistente.quantidade) + qtd);
-                this.$set(itemExistente, 'valor', Number(itemExistente.valor) + valorTotal);
-                this.valor_total_itens += valorTotal;
+                this.$set(itemExistente, 'valor', Number((Number(itemExistente.valor) + valorTotal).toFixed(2)));
+                this.valor_total_itens = Number((this.valor_total_itens + valorTotal).toFixed(2));
                 return true;
             }
 
             this.itens_pedido.push({
+                pivot_id: null,
                 produto_id: produtoEncontrado.id,
                 produto: produtoEncontrado.tipo_produto ? produtoEncontrado.tipo_produto.descricao : '',
                 sabor: produtoEncontrado.sabor ? produtoEncontrado.sabor.descricao : '',
                 tamanho: produtoEncontrado.tamanho ? produtoEncontrado.tamanho.descricao : '',
                 quantidade: qtd,
+                valor_unitario: unitVal,
                 valor: valorTotal,
                 produzido: Boolean(produzido),
                 pronta_entrega: Boolean(prontaEntrega)
             });
-            this.valor_total_itens += valorTotal;
+            this.valor_total_itens = Number((this.valor_total_itens + valorTotal).toFixed(2));
             return false;
         },
 
@@ -573,7 +586,7 @@ export default {
         },
 
         async inativarPedido() {
-            if (!this.isEditing || !this.pedidoId || this.salvando) return;
+            if (!this.isEditing || !this.pedidoId || this.salvando || this.pedidoRealizado) return;
 
             const result = await Swal.fire({
                 title: 'Inativar pedido?',

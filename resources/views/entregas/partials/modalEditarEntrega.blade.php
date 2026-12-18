@@ -172,7 +172,7 @@
                                         id="edit_valor_uber"
                                         class="form-control"
                                         placeholder="0,00"
-                                        v-model="formEditar.valor_uber"
+                                        v-model.lazy="formEditar.valor_uber"
                                         v-money="$dinheiro"
                                         style="border-radius: 0 8px 8px 0; border: 1.5px solid #d1d5db; height: 48px;"
                                     >

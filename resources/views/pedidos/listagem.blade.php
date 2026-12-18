@@ -191,8 +191,9 @@
                                         <i class="bi bi-pencil-square"></i> Editar
                                     </button>
                                     <button type="button" class="btn-action btn-action-delete"
-                                            @click.prevent="excluirPedido(pedido.id)"
-                                            title="Excluir pedido">
+                                            :disabled="pedidoRealizado(pedido)"
+                                            @click.prevent="excluirPedido(pedido)"
+                                            :title="pedidoRealizado(pedido) ? 'Pedidos já entregues ou retirados não podem ser excluídos' : 'Excluir pedido'">
                                         <i class="bi bi-trash3"></i> Excluir
                                     </button>
                                 </div>

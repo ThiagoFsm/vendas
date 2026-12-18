@@ -44,9 +44,6 @@ class ClienteService
     {
         $produtosAtivos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
             ->where('ativo', true)
-            ->whereHas('tipoProduto', fn ($query) => $query->where('ativo', true))
-            ->whereHas('sabor', fn ($query) => $query->where('ativo', true))
-            ->whereHas('tamanho', fn ($query) => $query->where('ativo', true))
             ->get();
 
         $dependencias['produtos'] = $produtosAtivos;

@@ -279,11 +279,15 @@ class EntregaController extends Controller
             ? round((float) $dados['valor_uber'], 2)
             : null;
 
+        $realizadaFinal = array_key_exists('realizada', $dados) && $dados['realizada'] !== null
+            ? (bool) $dados['realizada']
+            : ($entregaAtual !== null ? (bool) $entregaAtual->realizada : false);
+
         return [
             'data' => !empty($dados['data']) ? $dados['data'] : null,
             'periodo' => !empty($dados['periodo']) ? $dados['periodo'] : null,
             'horas' => !empty($dados['horas']) ? $dados['horas'] : null,
-            'realizada' => (bool) ($dados['realizada'] ?? false),
+            'realizada' => $realizadaFinal,
             'entregador_id' => !$ehUber && !empty($dados['entregador_id']) ? (int) $dados['entregador_id'] : null,
             'bairro_id' => $ehUber && !empty($dados['bairro_id']) ? (int) $dados['bairro_id'] : null,
             'rua' => $ehUber && !empty($dados['rua']) ? trim((string) $dados['rua']) : null,

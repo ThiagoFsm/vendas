@@ -29,9 +29,6 @@ class ProntaEntregaController extends Controller
     {
         $produtos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
             ->where('ativo', true)
-            ->whereHas('tipoProduto', fn ($query) => $query->where('ativo', true))
-            ->whereHas('sabor', fn ($query) => $query->where('ativo', true))
-            ->whereHas('tamanho', fn ($query) => $query->where('ativo', true))
             ->get();
 
         $tipoProdutos = $produtos->pluck('tipoProduto')->filter()->unique('id')->sortBy('id')->values();

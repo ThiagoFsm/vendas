@@ -25,7 +25,7 @@
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >
                         <option value="">Selecione o tipo de produto...</option>
-                        <option v-for="tipo in dependencias.tipoProdutos" :key="tipo.id" :value="tipo.id">
+                        <option v-for="tipo in tipoProdutosDisponiveis" :key="tipo.id" :value="tipo.id">
                             @{{ tipo.descricao }}@{{ tipo.ativo === false ? ' (Inativo)' : '' }}
                         </option>
                     </select>
@@ -44,7 +44,7 @@
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >
                         <option value="">Selecione o sabor...</option>
-                        <option v-for="sabor in dependencias.sabores" :key="sabor.id" :value="sabor.id">
+                        <option v-for="sabor in saboresDisponiveis" :key="sabor.id" :value="sabor.id">
                             @{{ sabor.descricao }}@{{ sabor.ativo === false ? ' (Inativo)' : '' }}
                         </option>
                     </select>
@@ -63,7 +63,7 @@
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >
                         <option value="">Selecione o tamanho...</option>
-                        <option v-for="tam in dependencias.tamanhos" :key="tam.id" :value="tam.id">
+                        <option v-for="tam in tamanhosDisponiveis" :key="tam.id" :value="tam.id">
                             @{{ tam.descricao }}@{{ tam.ativo === false ? ' (Inativo)' : '' }}
                         </option>
                     </select>
@@ -80,7 +80,7 @@
                             type="text"
                             id="valor_produto"
                             class="form-control"
-                            v-model="form.valor_produto"
+                            v-model.lazy="form.valor_produto"
                             placeholder="0,00"
                             v-money="$dinheiro"
                             required
