@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SaborRequest;
+use App\Models\Produto;
 use App\Models\Sabor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SaborController extends Controller
 {
@@ -64,36 +66,66 @@ class SaborController extends Controller
     public function update(SaborRequest $request, Sabor $sabor): JsonResponse
     {
         $dados = $request->validated();
-        $sabor->update($dados);
+        $produtosInativados = 0;
+
+        DB::transaction(function () use ($sabor, $dados, &$produtosInativados): void {
+            $sabor->update($dados);
+
+            if (!$sabor->ativo) {
+                $produtosInativados = Produto::query()
+                    ->where('sabor_id', $sabor->id)
+                    ->where('ativo', true)
+                    ->update(['ativo' => false]);
+            }
+        });
+
         $sabor->loadCount('produtos');
 
+        $mensagem = $produtosInativados > 0
+            ? "Sabor atualizado com sucesso! Também foram desativados {$produtosInativados} produto(s) vinculado(s)."
+            : 'Sabor atualizado com sucesso!';
+
         return response()->json([
-            'message' => 'Sabor atualizado com sucesso!',
+            'message' => $mensagem,
             'sabor'   => $sabor,
         ]);
     }
 
     /**
-     * Alterna o status ativo/inativo do sabor
+     * Alterna o status ativo/inativo do sabor (inativar desativa em cascata os produtos vinculados).
      *
      * @param Sabor $sabor
      * @return JsonResponse
      */
     public function toggleAtivo(Sabor $sabor): JsonResponse
     {
-        $sabor->ativo = !$sabor->ativo;
-        $sabor->save();
+        $produtosInativados = 0;
+
+        DB::transaction(function () use ($sabor, &$produtosInativados): void {
+            $sabor->ativo = !$sabor->ativo;
+            $sabor->save();
+
+            if (!$sabor->ativo) {
+                $produtosInativados = Produto::query()
+                    ->where('sabor_id', $sabor->id)
+                    ->where('ativo', true)
+                    ->update(['ativo' => false]);
+            }
+        });
 
         $status = $sabor->ativo ? 'ativado' : 'desativado';
+        $mensagem = $produtosInativados > 0
+            ? "Sabor {$status} com sucesso! Também foram desativados {$produtosInativados} produto(s) vinculado(s)."
+            : "Sabor {$status} com sucesso!";
 
         return response()->json([
-            'message' => "Sabor {$status} com sucesso!",
+            'message' => $mensagem,
             'ativo'   => $sabor->ativo,
         ]);
     }
 
     /**
-     * Exclui o sabor ou o inativa caso já esteja vinculado a produtos
+     * Exclui o sabor ou o inativa (e seus produtos vinculados) caso já possua produtos cadastrados.
      *
      * @param Sabor $sabor
      * @return JsonResponse
@@ -101,11 +133,24 @@ class SaborController extends Controller
     public function destroy(Sabor $sabor): JsonResponse
     {
         if ($sabor->produtos()->exists()) {
-            $sabor->ativo = false;
-            $sabor->save();
+            $produtosInativados = 0;
+
+            DB::transaction(function () use ($sabor, &$produtosInativados): void {
+                $sabor->ativo = false;
+                $sabor->save();
+
+                $produtosInativados = Produto::query()
+                    ->where('sabor_id', $sabor->id)
+                    ->where('ativo', true)
+                    ->update(['ativo' => false]);
+            });
+
+            $mensagem = $produtosInativados > 0
+                ? "O sabor possui produtos vinculados e foi desativado em vez de excluído ({$produtosInativados} produto(s) vinculado(s) também foram desativados; pedidos já criados permanecem inalterados)."
+                : 'O sabor possui produtos vinculados e foi desativado em vez de excluído (pedidos já criados permanecem inalterados).';
 
             return response()->json([
-                'message' => 'O sabor possui produtos vinculados e foi desativado em vez de excluído (os produtos já cadastrados permanecem inalterados).',
+                'message' => $mensagem,
                 'action'  => 'deactivated',
             ]);
         }

@@ -12,6 +12,10 @@
 
         <form @submit.prevent="salvarProduto" class="d-flex flex-column flex-grow-1" style="min-height: 0;">
             <div class="modal-body-custom modal-body-scrollable flex-grow-1 p-4">
+                <div v-if="editando && composicaoBloqueada" class="alert alert-warning py-2 px-3 small mb-3">
+                    <i class="bi bi-lock-fill me-1"></i>
+                    Este produto já possui pedidos ou itens à pronta entrega vinculados. Tipo, sabor e tamanho não podem ser alterados (apenas valor e status).
+                </div>
                 <!-- Tipo de Produto -->
                 <div class="mb-3">
                     <label for="tipo_produto_id" class="form-label fw-bold small text-muted text-uppercase">
@@ -21,6 +25,7 @@
                         id="tipo_produto_id"
                         class="form-select"
                         v-model="form.tipo_produto_id"
+                        :disabled="editando && composicaoBloqueada"
                         required
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >
@@ -40,6 +45,7 @@
                         id="sabor_id"
                         class="form-select"
                         v-model="form.sabor_id"
+                        :disabled="editando && composicaoBloqueada"
                         required
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >
@@ -59,6 +65,7 @@
                         id="tamanho_id"
                         class="form-select"
                         v-model="form.tamanho_id"
+                        :disabled="editando && composicaoBloqueada"
                         required
                         style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                     >

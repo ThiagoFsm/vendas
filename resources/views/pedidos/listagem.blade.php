@@ -186,8 +186,9 @@
                                         <i class="bi bi-eye"></i> Detalhes
                                     </button>
                                     <button type="button" class="btn-action btn-action-edit"
+                                            :disabled="!pedido.ativo || pedidoRealizado(pedido)"
                                             @click.prevent="editarPedido(pedido.id)"
-                                            title="Editar pedido">
+                                            :title="!pedido.ativo ? 'Ative o pedido primeiro para editar' : (pedidoRealizado(pedido) ? 'Pedidos já entregues ou retirados não podem ser editados' : 'Editar pedido')">
                                         <i class="bi bi-pencil-square"></i> Editar
                                     </button>
                                     <button type="button" class="btn-action btn-action-delete"

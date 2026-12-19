@@ -17,6 +17,7 @@ export default {
             editando: false,
             produtoIdEditando: null,
             produtoOriginalAtivo: true,
+            composicaoBloqueada: false,
 
             // Filtros e busca
             termoPesquisa: '',
@@ -162,6 +163,7 @@ export default {
             this.editando = false;
             this.produtoIdEditando = null;
             this.produtoOriginalAtivo = true;
+            this.composicaoBloqueada = false;
             this.form = {
                 tipo_produto_id: '',
                 sabor_id: '',
@@ -176,6 +178,7 @@ export default {
             this.editando = true;
             this.produtoIdEditando = produto.id;
             this.produtoOriginalAtivo = Boolean(produto.ativo);
+            this.composicaoBloqueada = Number(produto.pedidos_count || 0) > 0 || Number(produto.pronta_entregas_count || 0) > 0;
             this.form = {
                 tipo_produto_id: produto.tipo_produto_id,
                 sabor_id: produto.sabor_id,

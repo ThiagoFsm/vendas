@@ -11,6 +11,7 @@ use App\Models\Sabor;
 use App\Models\TipoProduto;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class ProducaoService
@@ -329,38 +330,52 @@ class ProducaoService
      */
     public function marcarProdutoComoProduzido(Pedido $pedido, Produto $produto, ?int $pedidoProdutoId = null): Produto
     {
-        if ($pedidoProdutoId !== null) {
-            $item = PedidoProduto::query()
-                ->where('id', $pedidoProdutoId)
-                ->where('pedido_id', $pedido->id)
-                ->where('produto_id', $produto->id)
-                ->first();
+        return DB::transaction(function () use ($pedido, $produto, $pedidoProdutoId): Produto {
+            /** @var Pedido $pedidoTravado */
+            $pedidoTravado = Pedido::query()
+                ->whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if ($item === null) {
-                throw new InvalidArgumentException('O item informado não pertence a este pedido.');
+            if (!$pedidoTravado->ativo) {
+                throw new InvalidArgumentException('Não é possível marcar item como produzido em um pedido inativo.');
             }
 
-            $item->produzido = true;
-            $item->save();
-        } else {
-            $atualizados = PedidoProduto::query()
-                ->where('pedido_id', $pedido->id)
-                ->where('produto_id', $produto->id)
-                ->exists();
+            if ($pedidoProdutoId !== null) {
+                $item = PedidoProduto::query()
+                    ->where('id', $pedidoProdutoId)
+                    ->where('pedido_id', $pedidoTravado->id)
+                    ->where('produto_id', $produto->id)
+                    ->lockForUpdate()
+                    ->first();
 
-            if (!$atualizados) {
-                throw new InvalidArgumentException('O produto informado não pertence a este pedido.');
+                if ($item === null) {
+                    throw new InvalidArgumentException('O item informado não pertence a este pedido.');
+                }
+
+                $item->produzido = true;
+                $item->save();
+            } else {
+                $atualizados = PedidoProduto::query()
+                    ->where('pedido_id', $pedidoTravado->id)
+                    ->where('produto_id', $produto->id)
+                    ->lockForUpdate()
+                    ->exists();
+
+                if (!$atualizados) {
+                    throw new InvalidArgumentException('O produto informado não pertence a este pedido.');
+                }
+
+                $pedidoTravado->produtos()->updateExistingPivot($produto, [
+                    'produzido' => true,
+                ]);
             }
 
-            $pedido->produtos()->updateExistingPivot($produto, [
-                'produzido' => true,
-            ]);
-        }
+            $pedidoTravado->load('produtos');
+            $this->marcarPedidoComoProduzido($pedidoTravado);
 
-        $pedido->load('produtos');
-        $this->marcarPedidoComoProduzido($pedido);
-
-        return $produto;
+            return $produto;
+        });
     }
 
     /**

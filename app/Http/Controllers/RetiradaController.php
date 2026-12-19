@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bairro;
+use App\Models\Pedido;
 use App\Models\Retirada;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class RetiradaController extends Controller
 {
@@ -187,28 +190,49 @@ class RetiradaController extends Controller
             $dados['realizada'] = (bool) $dados['realizada'];
         }
 
-        $retirada->load('pedido.produtos');
-        if ($retirada->pedido && !$retirada->pedido->ativo) {
+        try {
+            $retiradaAtualizada = DB::transaction(function () use ($retirada, $dados): Retirada {
+                /** @var Retirada $retiradaTravada */
+                $retiradaTravada = Retirada::query()
+                    ->whereKey($retirada->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($retiradaTravada->realizada) {
+                    throw new InvalidArgumentException('Não é possível editar uma retirada que já foi realizada.');
+                }
+
+                /** @var Pedido|null $pedido */
+                $pedido = $retiradaTravada->pedido()
+                    ->with('produtos')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($pedido && !$pedido->ativo) {
+                    throw new InvalidArgumentException('Não é possível editar a retirada de um pedido inativo. Ative o pedido primeiro.');
+                }
+
+                if (!empty($dados['realizada']) && $pedido) {
+                    $todosItensProduzidos = $pedido->produtos->isNotEmpty()
+                        ? $pedido->produtos->every(fn ($produto): bool => (bool) ($produto->pivot->produzido ?? false))
+                        : (bool) $pedido->produzido;
+
+                    if (!$pedido->produzido || !$todosItensProduzidos) {
+                        throw new InvalidArgumentException('Não é possível marcar como retirada: todos os itens do pedido precisam estar produzidos primeiro.');
+                    }
+                }
+
+                $retiradaTravada->update($dados);
+
+                return $retiradaTravada;
+            });
+        } catch (InvalidArgumentException $e) {
             return response()->json([
-                'message' => 'Não é possível editar a retirada de um pedido inativo. Ative o pedido primeiro.',
+                'message' => $e->getMessage(),
             ], 422);
         }
 
-        if (!empty($dados['realizada']) && $retirada->pedido) {
-            $pedido = $retirada->pedido;
-            $todosItensProduzidos = $pedido->produtos->isNotEmpty()
-                ? $pedido->produtos->every(fn ($produto): bool => (bool) ($produto->pivot->produzido ?? false))
-                : (bool) $pedido->produzido;
-
-            if (!$pedido->produzido || !$todosItensProduzidos) {
-                return response()->json([
-                    'message' => 'Não é possível marcar como retirada: todos os itens do pedido precisam estar produzidos primeiro.',
-                ], 422);
-            }
-        }
-
-        $retirada->update($dados);
-        $retirada->load([
+        $retiradaAtualizada->load([
             'pedido.cliente.vendedor',
             'pedido.produtos.tipoProduto',
             'pedido.produtos.sabor',
@@ -217,7 +241,7 @@ class RetiradaController extends Controller
 
         return response()->json([
             'message' => 'Retirada atualizada com sucesso!',
-            'retirada' => $retirada,
+            'retirada' => $retiradaAtualizada,
         ]);
     }
 

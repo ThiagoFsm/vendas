@@ -76,7 +76,7 @@
                                 <th>Qtd</th>
                                 <th class="text-end">Valor Produtos</th>
                                 <th class="text-end">Valor Uber</th>
-                                <th class="text-end">Valor Antecipado</th>
+                                <th class="text-end">Valor Pago</th>
                                 <th class="text-end">Valor Restante</th>
                                 <th class="text-end">Troco</th>
                                 <th class="text-end">Valor Total</th>

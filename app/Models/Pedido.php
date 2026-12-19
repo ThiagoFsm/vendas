@@ -59,7 +59,6 @@ class Pedido extends Model
         'valor_restante',
         'troco',
         'pago',
-        'entrega_retirada',
         'produzido',
         'ativo',
     ];

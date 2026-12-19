@@ -90,6 +90,9 @@ class PedidoService
     {
         $produtosAtivos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
             ->where('ativo', true)
+            ->whereHas('tipoProduto', static fn ($query) => $query->where('ativo', true))
+            ->whereHas('sabor', static fn ($query) => $query->where('ativo', true))
+            ->whereHas('tamanho', static fn ($query) => $query->where('ativo', true))
             ->get();
 
         $dependencias = [];
@@ -282,7 +285,7 @@ class PedidoService
 
                 foreach ($produtos as $item) {
                     $ehProntaEntrega = $item['pronta_entrega'];
-                    $produzido = $ehProntaEntrega ? true : (bool) ($item['produzido'] ?? false);
+                    $produzido = $ehProntaEntrega;
 
                     if ($ehProntaEntrega) {
                         $pid = $item['produto_id'];
@@ -319,9 +322,21 @@ class PedidoService
     }
 
     /**
+     * Verifica se o produto e todas as suas dependências (tipo, sabor e tamanho) estão ativos.
+     */
+    private function produtoTotalmenteAtivo(?Produto $produto): bool
+    {
+        return $produto !== null
+            && (bool) $produto->ativo
+            && (bool) ($produto->tipoProduto?->ativo ?? false)
+            && (bool) ($produto->sabor?->ativo ?? false)
+            && (bool) ($produto->tamanho?->ativo ?? false);
+    }
+
+    /**
      * Prepara os itens do pedido resolvendo o valor_unitario autoritativo no backend:
      * - Itens existentes na edição (pivot_id válido daquele pedido e mesmo produto) preservam seu valor_unitario histórico.
-     * - Itens novos recebem o valor_produto vigente no catálogo.
+     * - Itens novos (ou quantidades extras) exigem produto, tipo, sabor e tamanho ativos e recebem o valor vigente do catálogo.
      *
      * @param array<int, array<string, mixed>>|null $dadosPedido
      * @param int|string|null $pedidoId
@@ -338,64 +353,105 @@ class PedidoService
             static fn (int $id): bool => $id > 0
         )));
 
-        $valoresCatalogo = empty($produtoIds)
+        $produtosCatalogo = empty($produtoIds)
             ? collect()
-            : Produto::whereIn('id', $produtoIds)->pluck('valor_produto', 'id');
+            : Produto::with(['tipoProduto', 'sabor', 'tamanho'])
+                ->whereIn('id', $produtoIds)
+                ->get()
+                ->keyBy('id');
 
         $pivotsExistentes = !is_null($pedidoId)
             ? PedidoProduto::where('pedido_id', $pedidoId)->get()->keyBy('id')
             : collect();
 
+        $pivotsUsados = [];
         $itens = [];
         foreach ($dadosPedido as $produto) {
             $produtoId = (int) $produto['produto_id'];
+            $quantidade = (int) $produto['quantidade'];
             $pivotId = !empty($produto['pivot_id']) ? (int) $produto['pivot_id'] : null;
             $ehProntaEntrega = !empty($produto['pronta_entrega']);
-            $produzido = $ehProntaEntrega
-                ? true
-                : (array_key_exists('produzido', $produto) ? !empty($produto['produzido']) : null);
+            /** @var Produto|null $produtoCatalogo */
+            $produtoCatalogo = $produtosCatalogo->get($produtoId);
+            $valorCatalogo = round((float) ($produtoCatalogo->valor_produto ?? 0.0), 2);
 
-            $pivotExistente = $pivotId !== null ? $pivotsExistentes->get($pivotId) : null;
+            $pivotExistente = ($pivotId !== null && !isset($pivotsUsados[$pivotId]))
+                ? $pivotsExistentes->get($pivotId)
+                : null;
+
             if ($pivotExistente instanceof PedidoProduto && (int) $pivotExistente->produto_id === $produtoId) {
-                $valorUnitario = round((float) $pivotExistente->valor_unitario, 2);
-            } else {
-                $valorUnitario = round((float) ($valoresCatalogo->get($produtoId) ?? 0.0), 2);
-            }
+                $pivotsUsados[$pivotId] = true;
+                $qtdExistente = (int) $pivotExistente->quantidade;
+                $valorHistorico = round((float) $pivotExistente->valor_unitario, 2);
 
-            $itens[] = [
-                'pivot_id' => $pivotId,
-                'produto_id' => $produtoId,
-                'quantidade' => (int) $produto['quantidade'],
-                'valor_unitario' => $valorUnitario,
-                'produzido' => $produzido,
-                'pronta_entrega' => $ehProntaEntrega,
-            ];
+                if ($quantidade <= $qtdExistente) {
+                    $itens[] = [
+                        'pivot_id' => $pivotId,
+                        'produto_id' => $produtoId,
+                        'quantidade' => $quantidade,
+                        'valor_unitario' => $valorHistorico,
+                        'produzido' => null,
+                        'pronta_entrega' => $ehProntaEntrega,
+                    ];
+                } else {
+                    if (!$this->produtoTotalmenteAtivo($produtoCatalogo)) {
+                        throw new InvalidArgumentException(
+                            'Não é possível adicionar novas unidades de um produto inativo (ou com tipo, sabor ou tamanho inativos).'
+                        );
+                    }
+
+                    $qtdExtra = $quantidade - $qtdExistente;
+                    $mesmoPreco = abs($valorCatalogo - $valorHistorico) < 0.001;
+                    $mesmaModalidadePE = $ehProntaEntrega === (bool) $pivotExistente->pronta_entrega;
+                    $podeUnificar = $mesmoPreco && $mesmaModalidadePE && ($ehProntaEntrega || !(bool) $pivotExistente->produzido);
+
+                    if ($podeUnificar) {
+                        $itens[] = [
+                            'pivot_id' => $pivotId,
+                            'produto_id' => $produtoId,
+                            'quantidade' => $quantidade,
+                            'valor_unitario' => $valorHistorico,
+                            'produzido' => null,
+                            'pronta_entrega' => $ehProntaEntrega,
+                        ];
+                    } else {
+                        $itens[] = [
+                            'pivot_id' => $pivotId,
+                            'produto_id' => $produtoId,
+                            'quantidade' => $qtdExistente,
+                            'valor_unitario' => $valorHistorico,
+                            'produzido' => null,
+                            'pronta_entrega' => $ehProntaEntrega,
+                        ];
+                        $itens[] = [
+                            'pivot_id' => null,
+                            'produto_id' => $produtoId,
+                            'quantidade' => $qtdExtra,
+                            'valor_unitario' => $valorCatalogo,
+                            'produzido' => null,
+                            'pronta_entrega' => $ehProntaEntrega,
+                        ];
+                    }
+                }
+            } else {
+                if (!$this->produtoTotalmenteAtivo($produtoCatalogo)) {
+                    throw new InvalidArgumentException(
+                        'Não é possível adicionar um produto inativo (ou com tipo, sabor ou tamanho inativos) ao pedido.'
+                    );
+                }
+
+                $itens[] = [
+                    'pivot_id' => null,
+                    'produto_id' => $produtoId,
+                    'quantidade' => $quantidade,
+                    'valor_unitario' => $valorCatalogo,
+                    'produzido' => null,
+                    'pronta_entrega' => $ehProntaEntrega,
+                ];
+            }
         }
 
         return $itens;
-    }
-
-    /**
-     * @param int|string|null $pedidoId
-     * @return Pedido|null
-     */
-    public function atualizarPagamentoPedido($pedidoId): ?Pedido
-    {
-        if (is_null($pedidoId)) {
-            return null;
-        }
-
-        $pedido = Pedido::find($pedidoId);
-        if (!$pedido) {
-            return null;
-        }
-
-        $pedido->valor_restante = 0.0;
-        $pedido->troco = max(0.0, round((float) ($pedido->valor_antecipado ?? 0) - (float) $pedido->valor_total, 2));
-        $pedido->pago = true;
-        $pedido->save();
-
-        return $pedido;
     }
 
     /**
@@ -415,20 +471,35 @@ class PedidoService
         array $produtos
     ): Pedido {
         return DB::transaction(function () use ($pedidoId, $pedidoPreparado, $dadosEntregaRetirada, $tipoEntregaRetirada, $produtos) {
-            $pedido = Pedido::with('entrega_retirada')->findOrFail($pedidoId);
+            /** @var Pedido $pedido */
+            $pedido = Pedido::with('entrega_retirada')
+                ->whereKey($pedidoId)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             if (empty($pedido->cliente_id)) {
                 throw new InvalidArgumentException('Não é possível editar um pedido sem cliente vinculado.');
             }
 
+            if (!$pedido->ativo) {
+                throw new InvalidArgumentException('Não é possível editar um pedido inativo. Ative o pedido primeiro.');
+            }
+
+            if ($this->pedidoEntregaRetiradaRealizada($pedido)) {
+                $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
+                throw new InvalidArgumentException("Não é possível editar um pedido que já foi {$acao}.");
+            }
+
             // Não permite alterar o cliente do pedido na edição
             unset($pedidoPreparado['cliente_id']);
 
-            $itensAtuais = PedidoProduto::where('pedido_id', $pedido->id)->get();
+            $itensAtuais = PedidoProduto::where('pedido_id', $pedido->id)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
             $oldProntaEntrega = [];
             $oldProduzidoNormal = [];
-            $temProduzidoNormalAtual = [];
 
             foreach ($itensAtuais as $atual) {
                 $pid = (int) $atual->produto_id;
@@ -438,81 +509,147 @@ class PedidoService
                     $oldProntaEntrega[$pid] = ($oldProntaEntrega[$pid] ?? 0) + $qtd;
                 } elseif ($atual->produzido) {
                     $oldProduzidoNormal[$pid] = ($oldProduzidoNormal[$pid] ?? 0) + $qtd;
-                    $temProduzidoNormalAtual[$pid] = true;
                 }
             }
 
-            $itensPersistir = [];
+            $atualizacoesExistentes = [];
+            $novosItens = [];
+            $pivotsMantidosIds = [];
             $newProntaEntrega = [];
             $newProduzidoNormal = [];
+            $todosStatusProduzido = [];
 
             foreach ($produtos as $item) {
                 $pid = $item['produto_id'];
                 $qtd = $item['quantidade'];
-                $ehProntaEntrega = $pedido->ativo ? $item['pronta_entrega'] : false;
+                $ehProntaEntrega = $item['pronta_entrega'];
+                $pivotId = $item['pivot_id'];
+                /** @var PedidoProduto|null $atual */
+                $atual = ($pivotId !== null && !in_array($pivotId, $pivotsMantidosIds, true))
+                    ? $itensAtuais->get($pivotId)
+                    : null;
 
-                if (!$pedido->ativo) {
-                    $produzido = false;
-                } elseif ($ehProntaEntrega) {
-                    $produzido = true;
-                    $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
-                } else {
-                    $produzido = $item['produzido'] !== null
-                        ? $item['produzido']
-                        : ($temProduzidoNormalAtual[$pid] ?? false);
+                if ($atual instanceof PedidoProduto && (int) $atual->produto_id === $pid) {
+                    $pivotsMantidosIds[] = $atual->id;
 
-                    if ($produzido) {
-                        $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtd;
+                    if ($ehProntaEntrega) {
+                        $atualizacoesExistentes[] = [
+                            'model' => $atual,
+                            'quantidade' => $qtd,
+                            'valor_unitario' => $item['valor_unitario'],
+                            'produzido' => true,
+                            'pronta_entrega' => true,
+                        ];
+                        $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
+                        $todosStatusProduzido[] = true;
+                    } else {
+                        // Preserva o status autoritativo do banco para evitar sobrescrita por dados obsoletos do frontend
+                        $jaProduzidoNoBanco = (bool) $atual->produzido && !(bool) $atual->pronta_entrega;
+                        $qtdExistente = (int) $atual->quantidade;
+
+                        if ($jaProduzidoNoBanco && $qtd > $qtdExistente) {
+                            $atualizacoesExistentes[] = [
+                                'model' => $atual,
+                                'quantidade' => $qtdExistente,
+                                'valor_unitario' => $item['valor_unitario'],
+                                'produzido' => true,
+                                'pronta_entrega' => false,
+                            ];
+                            $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtdExistente;
+                            $todosStatusProduzido[] = true;
+
+                            $novosItens[] = [
+                                'pedido_id' => $pedido->id,
+                                'produto_id' => $pid,
+                                'quantidade' => $qtd - $qtdExistente,
+                                'valor_unitario' => $item['valor_unitario'],
+                                'produzido' => false,
+                                'pronta_entrega' => false,
+                            ];
+                            $todosStatusProduzido[] = false;
+                        } else {
+                            $atualizacoesExistentes[] = [
+                                'model' => $atual,
+                                'quantidade' => $qtd,
+                                'valor_unitario' => $item['valor_unitario'],
+                                'produzido' => $jaProduzidoNoBanco,
+                                'pronta_entrega' => false,
+                            ];
+                            if ($jaProduzidoNoBanco) {
+                                $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtd;
+                            }
+                            $todosStatusProduzido[] = $jaProduzidoNoBanco;
+                        }
                     }
-                }
+                } else {
+                    $produzidoNovo = $ehProntaEntrega;
+                    if ($ehProntaEntrega) {
+                        $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
+                    }
 
-                $itensPersistir[] = [
-                    'pedido_id' => $pedido->id,
-                    'produto_id' => $pid,
-                    'quantidade' => $qtd,
-                    'valor_unitario' => $item['valor_unitario'],
-                    'produzido' => $produzido,
-                    'pronta_entrega' => $ehProntaEntrega,
-                ];
+                    $novosItens[] = [
+                        'pedido_id' => $pedido->id,
+                        'produto_id' => $pid,
+                        'quantidade' => $qtd,
+                        'valor_unitario' => $item['valor_unitario'],
+                        'produzido' => $produzidoNovo,
+                        'pronta_entrega' => $ehProntaEntrega,
+                    ];
+                    $todosStatusProduzido[] = $produzidoNovo;
+                }
             }
 
-            if ($pedido->ativo) {
-                $todosProdutoIds = array_unique(array_merge(
-                    array_keys($oldProntaEntrega),
-                    array_keys($newProntaEntrega),
-                    array_keys($oldProduzidoNormal),
-                    array_keys($newProduzidoNormal)
-                ));
+            $todosProdutoIds = array_unique(array_merge(
+                array_keys($oldProntaEntrega),
+                array_keys($newProntaEntrega),
+                array_keys($oldProduzidoNormal),
+                array_keys($newProduzidoNormal)
+            ));
 
-                foreach ($todosProdutoIds as $pid) {
-                    $qtdAntigaPE = $oldProntaEntrega[$pid] ?? 0;
-                    $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
+            foreach ($todosProdutoIds as $pid) {
+                $qtdAntigaPE = $oldProntaEntrega[$pid] ?? 0;
+                $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
 
-                    if ($qtdNovaPE > $qtdAntigaPE) {
-                        $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
-                    } elseif ($qtdAntigaPE > $qtdNovaPE) {
-                        $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
-                    }
+                if ($qtdNovaPE > $qtdAntigaPE) {
+                    $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
+                } elseif ($qtdAntigaPE > $qtdNovaPE) {
+                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
+                }
 
-                    $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
-                    $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
+                $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
+                $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
 
-                    if ($qtdAntigaProd > $qtdNovaProd) {
-                        $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
-                    }
+                if ($qtdAntigaProd > $qtdNovaProd) {
+                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
                 }
             }
 
             $pedido->update($pedidoPreparado);
 
-            PedidoProduto::where('pedido_id', $pedido->id)->delete();
-            foreach ($itensPersistir as $linha) {
+            // Remove apenas itens que saíram do pedido, preservando os IDs dos itens mantidos
+            $idsParaRemover = $itensAtuais->keys()->diff($pivotsMantidosIds)->values()->all();
+            if ($idsParaRemover !== []) {
+                PedidoProduto::where('pedido_id', $pedido->id)
+                    ->whereIn('id', $idsParaRemover)
+                    ->delete();
+            }
+
+            foreach ($atualizacoesExistentes as $upd) {
+                /** @var PedidoProduto $modelo */
+                $modelo = $upd['model'];
+                $modelo->quantidade = $upd['quantidade'];
+                $modelo->valor_unitario = $upd['valor_unitario'];
+                $modelo->produzido = $upd['produzido'];
+                $modelo->pronta_entrega = $upd['pronta_entrega'];
+                $modelo->save();
+            }
+
+            foreach ($novosItens as $linha) {
                 PedidoProduto::create($linha);
             }
 
-            if (!empty($itensPersistir)) {
-                $todosProduzidos = $pedido->ativo && collect($itensPersistir)->every(static fn (array $p): bool => $p['produzido']);
-                $pedido->produzido = $todosProduzidos;
+            if ($todosStatusProduzido !== []) {
+                $pedido->produzido = !in_array(false, $todosStatusProduzido, true);
                 $pedido->save();
             }
 
@@ -542,31 +679,38 @@ class PedidoService
     public function excluirPedido(Pedido $pedido): string
     {
         return DB::transaction(function () use ($pedido): string {
-            if ($this->pedidoEntregaRetiradaRealizada($pedido)) {
-                $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
+            /** @var Pedido $pedidoTravado */
+            $pedidoTravado = Pedido::with('entrega_retirada')
+                ->whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($this->pedidoEntregaRetiradaRealizada($pedidoTravado)) {
+                $acao = $pedidoTravado->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
                 throw new InvalidArgumentException("Não é possível excluir um pedido que já foi {$acao}.");
             }
 
-            if ($pedido->ativo) {
-                $possuiItensProduzidos = $pedido->produzido
-                    || PedidoProduto::where('pedido_id', $pedido->id)
+            if ($pedidoTravado->ativo) {
+                $possuiItensProduzidos = $pedidoTravado->produzido
+                    || PedidoProduto::where('pedido_id', $pedidoTravado->id)
                         ->where('produzido', true)
+                        ->lockForUpdate()
                         ->exists();
 
                 if ($possuiItensProduzidos) {
-                    $this->inativarPedido($pedido);
+                    $this->inativarPedido($pedidoTravado);
 
                     return 'inativado';
                 }
             }
 
-            ProntaEntrega::where('pedido_origem_id', $pedido->id)->update([
+            ProntaEntrega::where('pedido_origem_id', $pedidoTravado->id)->update([
                 'pedido_origem_id' => null,
             ]);
 
-            $pedido->entrega_retirada?->delete();
-            $pedido->produtos()->detach();
-            $pedido->delete();
+            $pedidoTravado->entrega_retirada?->delete();
+            $pedidoTravado->produtos()->detach();
+            $pedidoTravado->delete();
 
             return 'excluido';
         });
@@ -575,45 +719,63 @@ class PedidoService
     public function inativarPedido(Pedido $pedido): bool
     {
         return DB::transaction(function () use ($pedido) {
-            if ($this->pedidoEntregaRetiradaRealizada($pedido)) {
-                $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
+            /** @var Pedido $pedidoTravado */
+            $pedidoTravado = Pedido::with('entrega_retirada')
+                ->whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($this->pedidoEntregaRetiradaRealizada($pedidoTravado)) {
+                $acao = $pedidoTravado->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
                 throw new InvalidArgumentException("Não é possível inativar um pedido que já foi {$acao}.");
             }
 
-            if (!$pedido->ativo) {
+            if (!$pedidoTravado->ativo) {
                 return false;
             }
 
-            $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedido);
+            $this->prontaEntregaService->enviarItensProduzidosDoPedido($pedidoTravado);
 
-            PedidoProduto::where('pedido_id', $pedido->id)->update([
+            PedidoProduto::where('pedido_id', $pedidoTravado->id)->update([
                 'produzido' => false,
                 'pronta_entrega' => false,
             ]);
 
-            $pedido->produzido = false;
-            $pedido->ativo = false;
+            $pedidoTravado->produzido = false;
+            $pedidoTravado->ativo = false;
 
-            return $pedido->save();
+            return $pedidoTravado->save();
         });
     }
 
     public function ativarPedido(Pedido $pedido): bool
     {
         return DB::transaction(function () use ($pedido) {
-            if ($pedido->ativo) {
+            /** @var Pedido $pedidoTravado */
+            $pedidoTravado = Pedido::with('entrega_retirada')
+                ->whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($pedidoTravado->ativo) {
                 return false;
             }
 
-            PedidoProduto::where('pedido_id', $pedido->id)->update([
+            if ($this->pedidoEntregaRetiradaRealizada($pedidoTravado)) {
+                $pedidoTravado->ativo = true;
+
+                return $pedidoTravado->save();
+            }
+
+            PedidoProduto::where('pedido_id', $pedidoTravado->id)->update([
                 'produzido' => false,
                 'pronta_entrega' => false,
             ]);
 
-            $pedido->produzido = false;
-            $pedido->ativo = true;
+            $pedidoTravado->produzido = false;
+            $pedidoTravado->ativo = true;
 
-            return $pedido->save();
+            return $pedidoTravado->save();
         });
     }
 

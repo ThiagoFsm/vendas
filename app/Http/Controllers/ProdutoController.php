@@ -28,6 +28,7 @@ class ProdutoController extends Controller
     {
         if ($request->ajax() || $request->wantsJson()) {
             $produtos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
+                ->withCount(['pedidos', 'prontaEntregas'])
                 ->orderBy('id', 'desc')
                 ->get();
 
@@ -112,6 +113,16 @@ class ProdutoController extends Controller
         $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
         unset($dados['ativar_dependencias']);
 
+        $alterouComposicao = (int) $dados['tipo_produto_id'] !== (int) $produto->tipo_produto_id
+            || (int) $dados['sabor_id'] !== (int) $produto->sabor_id
+            || (int) $dados['tamanho_id'] !== (int) $produto->tamanho_id;
+
+        if ($alterouComposicao && ($produto->pedidos()->exists() || $produto->prontaEntregas()->exists())) {
+            return response()->json([
+                'message' => 'Não é possível alterar o tipo de produto, sabor ou tamanho porque este produto já possui pedidos ou itens à pronta entrega vinculados. Você ainda pode alterar o valor ou o status.',
+            ], 422);
+        }
+
         // Bloqueia trocar para uma nova dependência que esteja inativa.
         $dependenciasAlteradasInativas = [];
 
@@ -144,12 +155,10 @@ class ProdutoController extends Controller
             ], 422);
         }
 
-        $estaAtivando = !$produto->ativo
-            && array_key_exists('ativo', $dados)
-            && (bool) $dados['ativo'];
+        $ativoFinal = array_key_exists('ativo', $dados) ? (bool) $dados['ativo'] : (bool) $produto->ativo;
 
         $dependenciasInativas = [];
-        if ($estaAtivando) {
+        if ($ativoFinal) {
             $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
                 (int) $dados['tipo_produto_id'],
                 (int) $dados['sabor_id'],
@@ -175,7 +184,7 @@ class ProdutoController extends Controller
             $produto->update($dados);
         });
 
-        $produto->load(['tipoProduto', 'sabor', 'tamanho']);
+        $produto->load(['tipoProduto', 'sabor', 'tamanho'])->loadCount(['pedidos', 'prontaEntregas']);
 
         $resumoDependencias = $this->catalogoDependenciaService->formatarResumoAtivacao($dependenciasAtivadas);
         $mensagem = $resumoDependencias !== ''

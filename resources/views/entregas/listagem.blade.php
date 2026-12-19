@@ -220,8 +220,9 @@
                                     <button
                                         type="button"
                                         class="btn-action btn-action-edit"
+                                        :disabled="!podeEditar(entrega)"
                                         @click.prevent="abrirModalEditar(entrega)"
-                                        title="Editar agendamento e dados da entrega"
+                                        :title="motivoBloqueioEdicao(entrega) || 'Editar agendamento e dados da entrega'"
                                     >
                                         <i class="bi bi-pencil-square"></i> Editar
                                     </button>

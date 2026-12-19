@@ -81,7 +81,7 @@
                             <span class="fw-bold text-dark">@{{ formatarValor(dadosModal.pedido.valor_total) }}</span>
                         </div>
                         <div class="col-md-4">
-                            <span class="text-muted small d-block">Valor Antecipado:</span>
+                            <span class="text-muted small d-block">Valor Pago:</span>
                             <span class="text-dark">@{{ formatarValor(dadosModal.pedido.valor_antecipado) }}</span>
                         </div>
                         <div class="col-md-4">
@@ -180,7 +180,10 @@
             </div>
             <div v-else></div>
             <div class="d-flex gap-2">
-                <button type="button" class="btn btn-sm btn-primary" @click.prevent="editarDesdeDetalhes">
+                <button type="button" class="btn btn-sm btn-primary"
+                        :disabled="!podeEditar(dadosModal)"
+                        :title="motivoBloqueioEdicao(dadosModal)"
+                        @click.prevent="editarDesdeDetalhes">
                     <i class="bi bi-pencil-square me-1"></i> Editar Entrega
                 </button>
                 <button type="button" class="btn btn-fechar" @click="fecharModal">

@@ -209,8 +209,9 @@
                                     <button
                                         type="button"
                                         class="btn-action btn-action-edit"
+                                        :disabled="!podeEditar(retirada)"
                                         @click.prevent="abrirModalEditar(retirada)"
-                                        title="Editar agendamento e local da retirada"
+                                        :title="motivoBloqueioEdicao(retirada) || 'Editar agendamento e local da retirada'"
                                     >
                                         <i class="bi bi-pencil-square"></i> Editar
                                     </button>

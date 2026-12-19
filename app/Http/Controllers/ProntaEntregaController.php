@@ -29,6 +29,9 @@ class ProntaEntregaController extends Controller
     {
         $produtos = Produto::with(['tipoProduto', 'sabor', 'tamanho'])
             ->where('ativo', true)
+            ->whereHas('tipoProduto', static fn ($query) => $query->where('ativo', true))
+            ->whereHas('sabor', static fn ($query) => $query->where('ativo', true))
+            ->whereHas('tamanho', static fn ($query) => $query->where('ativo', true))
             ->get();
 
         $tipoProdutos = $produtos->pluck('tipoProduto')->filter()->unique('id')->sortBy('id')->values();
@@ -56,10 +59,10 @@ class ProntaEntregaController extends Controller
             'quantidade.min' => 'A quantidade deve ser pelo menos 1.',
         ]);
 
-        $produto = Produto::find((int) $dados['produto_id']);
-        if (!$produto || !$produto->ativo) {
+        $produto = Produto::with(['tipoProduto', 'sabor', 'tamanho'])->find((int) $dados['produto_id']);
+        if (!$this->produtoTotalmenteAtivo($produto)) {
             return response()->json([
-                'message' => 'Não é possível adicionar um produto inativo à pronta entrega.',
+                'message' => 'Não é possível adicionar um produto inativo (ou com tipo, sabor ou tamanho inativos) à pronta entrega.',
             ], 422);
         }
 
@@ -91,10 +94,10 @@ class ProntaEntregaController extends Controller
         ]);
 
         if ((int) $dados['produto_id'] !== (int) $prontaEntrega->produto_id) {
-            $produto = Produto::find((int) $dados['produto_id']);
-            if (!$produto || !$produto->ativo) {
+            $produto = Produto::with(['tipoProduto', 'sabor', 'tamanho'])->find((int) $dados['produto_id']);
+            if (!$this->produtoTotalmenteAtivo($produto)) {
                 return response()->json([
-                    'message' => 'Não é possível vincular um produto inativo à pronta entrega.',
+                    'message' => 'Não é possível vincular um produto inativo (ou com tipo, sabor ou tamanho inativos) à pronta entrega.',
                 ], 422);
             }
         }
@@ -109,6 +112,15 @@ class ProntaEntregaController extends Controller
             'message' => 'Item à pronta entrega atualizado com sucesso!',
             'item' => $item,
         ]);
+    }
+
+    private function produtoTotalmenteAtivo(?Produto $produto): bool
+    {
+        return $produto !== null
+            && (bool) $produto->ativo
+            && (bool) ($produto->tipoProduto?->ativo ?? false)
+            && (bool) ($produto->sabor?->ativo ?? false)
+            && (bool) ($produto->tamanho?->ativo ?? false);
     }
 
     public function destroy(ProntaEntrega $prontaEntrega): JsonResponse

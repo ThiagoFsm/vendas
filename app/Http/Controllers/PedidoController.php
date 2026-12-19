@@ -98,12 +98,26 @@ class PedidoController extends Controller
      */
     public function edit($pedidoId)
     {
-        $pedido = Pedido::findOrFail($pedidoId);
+        $pedido = Pedido::with('entrega_retirada')->findOrFail($pedidoId);
 
         if (empty($pedido->cliente_id)) {
             return redirect()
                 ->route('vendas.pedidos.index')
                 ->withErrors(['cliente' => 'Este pedido não possui cliente vinculado e não pode ser editado.']);
+        }
+
+        if (!$pedido->ativo) {
+            return redirect()
+                ->route('vendas.pedidos.index')
+                ->withErrors(['pedido' => 'Não é possível editar um pedido inativo. Ative o pedido primeiro.']);
+        }
+
+        if ($this->pedidoService->pedidoEntregaRetiradaRealizada($pedido)) {
+            $acao = $pedido->entrega_retirada instanceof Retirada ? 'retirado' : 'entregue';
+
+            return redirect()
+                ->route('vendas.pedidos.index')
+                ->withErrors(['pedido' => "Não é possível editar um pedido que já foi {$acao}."]);
         }
 
         return view('pedidos.create', [
@@ -124,12 +138,13 @@ class PedidoController extends Controller
         $pedidoId = $pedidoId ?? ($dados['pedidoId'] ?? null);
         $isUpdate = (bool) $pedidoId;
 
-        $produtos = $this->pedidoService->prepararProdutosSalvar($dados['pedido'] ?? [], $isUpdate ? $pedidoId : null);
-        $pedidoPreparado = $this->pedidoService->prepararPedidoSalvar($dados, $produtos) ?? [];
         $tipoEntregaRetirada = $dados['tipo_entrega_retirada'] ?? null;
         $dadosEntregaRetirada = $dados['entrega_retirada'] ?? null;
 
         try {
+            $produtos = $this->pedidoService->prepararProdutosSalvar($dados['pedido'] ?? [], $isUpdate ? $pedidoId : null);
+            $pedidoPreparado = $this->pedidoService->prepararPedidoSalvar($dados, $produtos) ?? [];
+
             if ($isUpdate) {
                 $pedido = $this->pedidoService->atualizarPedido(
                     $pedidoId,

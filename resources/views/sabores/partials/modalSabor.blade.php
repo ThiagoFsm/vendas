@@ -43,7 +43,7 @@
                         Sabor Ativo
                     </label>
                     <div class="form-text text-muted">
-                        Sabores inativos não ficam disponíveis para novos produtos e pedidos.
+                        Sabores inativos não ficam disponíveis para novos produtos e pedidos. Ao inativar, os produtos deste sabor também são inativados (pedidos já criados permanecem inalterados).
                     </div>
                 </div>
             </div>

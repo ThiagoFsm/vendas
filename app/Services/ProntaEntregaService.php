@@ -62,18 +62,26 @@ class ProntaEntregaService
             throw new InvalidArgumentException('A quantidade deve ser pelo menos 1.');
         }
 
-        $dadosAtualizar = [
-            'produto_id' => $produtoId,
-            'quantidade' => $quantidade,
-        ];
+        return DB::transaction(function () use ($prontaEntrega, $produtoId, $quantidade): ProntaEntrega {
+            /** @var ProntaEntrega $registroTravado */
+            $registroTravado = ProntaEntrega::query()
+                ->whereKey($prontaEntrega->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ((int) $prontaEntrega->produto_id !== $produtoId) {
-            $dadosAtualizar['pedido_origem_id'] = null;
-        }
+            $dadosAtualizar = [
+                'produto_id' => $produtoId,
+                'quantidade' => $quantidade,
+            ];
 
-        $prontaEntrega->update($dadosAtualizar);
+            if ((int) $registroTravado->produto_id !== $produtoId) {
+                $dadosAtualizar['pedido_origem_id'] = null;
+            }
 
-        return $prontaEntrega->fresh(['produto.tipoProduto', 'produto.sabor', 'produto.tamanho']) ?? $prontaEntrega;
+            $registroTravado->update($dadosAtualizar);
+
+            return $registroTravado->fresh(['produto.tipoProduto', 'produto.sabor', 'produto.tamanho']) ?? $registroTravado;
+        });
     }
 
     public function excluir(ProntaEntrega $prontaEntrega): bool

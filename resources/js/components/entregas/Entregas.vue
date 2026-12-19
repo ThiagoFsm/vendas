@@ -254,7 +254,34 @@ export default {
             }
         },
 
+        podeEditar(entrega) {
+            return !this.motivoBloqueioEdicao(entrega);
+        },
+
+        motivoBloqueioEdicao(entrega) {
+            if (!entrega) return '';
+            if (entrega.realizada) return 'Entregas já realizadas não podem ser editadas';
+            if (entrega.pedido && !entrega.pedido.ativo) return 'Ative o pedido primeiro para editar a entrega';
+            return '';
+        },
+
+        aplicarPagamentoLocal(pedido) {
+            if (!pedido) return;
+            const total = parseFloat(pedido.valor_total) || 0;
+            const pago = Number(((parseFloat(pedido.valor_antecipado) || 0) + (parseFloat(pedido.valor_restante) || 0)).toFixed(2));
+            this.$set(pedido, 'valor_antecipado', pago);
+            this.$set(pedido, 'valor_restante', 0);
+            this.$set(pedido, 'troco', Math.max(0, Number((pago - total).toFixed(2))));
+            this.$set(pedido, 'pago', true);
+        },
+
         abrirModalEditar(entrega) {
+            if (!this.podeEditar(entrega)) {
+                if (window.Toast) {
+                    window.Toast.fire({ icon: 'warning', title: this.motivoBloqueioEdicao(entrega) });
+                }
+                return;
+            }
             this.entregaEditando = entrega;
             const modalidade = this.tipoEntrega(entrega) === 'uber' ? 'uber' : 'entrega';
 
@@ -407,16 +434,12 @@ export default {
                         const response = await axios.post(endpoint);
 
                         if (this.dadosModal?.pedido) {
-                            this.$set(this.dadosModal.pedido, 'valor_antecipado', this.dadosModal.pedido.valor_total);
-                            this.$set(this.dadosModal.pedido, 'pago', true);
-                            this.$set(this.dadosModal.pedido, 'valor_restante', 0);
+                            this.aplicarPagamentoLocal(this.dadosModal.pedido);
                         }
 
                         const entregaAtual = this.entregas.find(e => e.pedido?.id === pedido_id);
-                        if (entregaAtual && entregaAtual.pedido) {
-                            this.$set(entregaAtual.pedido, 'valor_antecipado', entregaAtual.pedido.valor_total);
-                            this.$set(entregaAtual.pedido, 'pago', true);
-                            this.$set(entregaAtual.pedido, 'valor_restante', 0);
+                        if (entregaAtual && entregaAtual.pedido && entregaAtual.pedido !== this.dadosModal?.pedido) {
+                            this.aplicarPagamentoLocal(entregaAtual.pedido);
                         }
 
                         if (window.Toast) {
@@ -429,7 +452,7 @@ export default {
                         if (window.Toast) {
                             window.Toast.fire({
                                 icon: 'error',
-                                title: 'Erro ao atualizar pagamento do pedido.'
+                                title: error?.response?.data?.message || 'Erro ao atualizar pagamento do pedido.'
                             });
                         }
                     }
@@ -490,7 +513,7 @@ export default {
                         if (window.Toast) {
                             window.Toast.fire({
                                 icon: 'error',
-                                title: 'Erro ao atualizar produção do pedido.'
+                                title: error?.response?.data?.message || 'Erro ao atualizar produção do pedido.'
                             });
                         }
                     }

@@ -26,10 +26,19 @@ class PedidosRequest extends FormRequest
         }
 
         if ($this->has('valor_antecipado')) {
-            $valorAntecipado = $this->normalizarValorMonetario($this->input('valor_antecipado'));
-            $this->merge([
-                'valor_antecipado' => $valorAntecipado ?? 0.0,
-            ]);
+            $valorBruto = $this->input('valor_antecipado');
+            if ($valorBruto === null || (is_string($valorBruto) && trim($valorBruto) === '')) {
+                $this->merge([
+                    'valor_antecipado' => 0.0,
+                ]);
+            } else {
+                $valorAntecipado = $this->normalizarValorMonetario($valorBruto);
+                if ($valorAntecipado !== null) {
+                    $this->merge([
+                        'valor_antecipado' => $valorAntecipado,
+                    ]);
+                }
+            }
         }
 
         if ($this->has('valor_total')) {
@@ -50,7 +59,15 @@ class PedidosRequest extends FormRequest
             }
 
             if (array_key_exists('valor_uber', $entregaRetirada)) {
-                $entregaRetirada['valor_uber'] = $this->normalizarValorMonetario($entregaRetirada['valor_uber']);
+                $uberBruto = $entregaRetirada['valor_uber'];
+                if ($uberBruto === null || (is_string($uberBruto) && trim($uberBruto) === '')) {
+                    $entregaRetirada['valor_uber'] = null;
+                } else {
+                    $uberNormalizado = $this->normalizarValorMonetario($uberBruto);
+                    if ($uberNormalizado !== null) {
+                        $entregaRetirada['valor_uber'] = $uberNormalizado;
+                    }
+                }
             }
 
             $this->merge([
@@ -84,7 +101,7 @@ class PedidosRequest extends FormRequest
             'pedido.*.produto' => 'sometimes|nullable|string',
             'pedido.*.sabor' => 'sometimes|nullable|string',
             'pedido.*.tamanho' => 'sometimes|nullable|string',
-            'pedido.*.quantidade' => 'required|integer|min:1',
+            'pedido.*.quantidade' => 'required|integer|min:1|max:99999',
             'pedido.*.valor' => 'sometimes|numeric|min:0',
             'pedido.*.valor_unitario' => 'sometimes|nullable|numeric|min:0',
             'pedido.*.produzido' => 'sometimes|boolean',
@@ -104,13 +121,13 @@ class PedidosRequest extends FormRequest
             'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber|nullable|integer|exists:bairros,id',
             'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:255',
             'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:50',
-            'entrega_retirada.valor_uber' => 'sometimes|nullable|numeric|min:0',
+            'entrega_retirada.valor_uber' => 'sometimes|nullable|numeric|min:0|max:999999.99',
 
             // entrega
             'entrega_retirada.entregador_id' => 'required_if:tipo_entrega_retirada,entrega|nullable|integer|exists:vendedores,id',
 
-            'valor_antecipado' => 'sometimes|nullable|numeric|min:0',
-            'valor_total' => 'sometimes|numeric|min:0',
+            'valor_antecipado' => 'sometimes|nullable|numeric|min:0|max:999999.99',
+            'valor_total' => 'sometimes|numeric|min:0|max:999999.99',
         ];
     }
 

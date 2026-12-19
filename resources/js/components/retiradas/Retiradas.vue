@@ -222,7 +222,34 @@ export default {
             }
         },
 
+        podeEditar(retirada) {
+            return !this.motivoBloqueioEdicao(retirada);
+        },
+
+        motivoBloqueioEdicao(retirada) {
+            if (!retirada) return '';
+            if (retirada.realizada) return 'Retiradas já realizadas não podem ser editadas';
+            if (retirada.pedido && !retirada.pedido.ativo) return 'Ative o pedido primeiro para editar a retirada';
+            return '';
+        },
+
+        aplicarPagamentoLocal(pedido) {
+            if (!pedido) return;
+            const total = parseFloat(pedido.valor_total) || 0;
+            const pago = Number(((parseFloat(pedido.valor_antecipado) || 0) + (parseFloat(pedido.valor_restante) || 0)).toFixed(2));
+            this.$set(pedido, 'valor_antecipado', pago);
+            this.$set(pedido, 'valor_restante', 0);
+            this.$set(pedido, 'troco', Math.max(0, Number((pago - total).toFixed(2))));
+            this.$set(pedido, 'pago', true);
+        },
+
         abrirModalEditar(retirada) {
+            if (!this.podeEditar(retirada)) {
+                if (window.Toast) {
+                    window.Toast.fire({ icon: 'warning', title: this.motivoBloqueioEdicao(retirada) });
+                }
+                return;
+            }
             this.retiradaEditando = retirada;
             this.formEditar = {
                 id: retirada.id,
@@ -344,16 +371,12 @@ export default {
                         const response = await axios.post(endpoint);
 
                         if (this.dadosModal?.pedido) {
-                            this.$set(this.dadosModal.pedido, 'valor_antecipado', this.dadosModal.pedido.valor_total);
-                            this.$set(this.dadosModal.pedido, 'pago', true);
-                            this.$set(this.dadosModal.pedido, 'valor_restante', 0);
+                            this.aplicarPagamentoLocal(this.dadosModal.pedido);
                         }
 
                         const retiradaAtual = this.retiradas.find(r => r.pedido?.id === pedido_id);
-                        if (retiradaAtual && retiradaAtual.pedido) {
-                            this.$set(retiradaAtual.pedido, 'valor_antecipado', retiradaAtual.pedido.valor_total);
-                            this.$set(retiradaAtual.pedido, 'pago', true);
-                            this.$set(retiradaAtual.pedido, 'valor_restante', 0);
+                        if (retiradaAtual && retiradaAtual.pedido && retiradaAtual.pedido !== this.dadosModal?.pedido) {
+                            this.aplicarPagamentoLocal(retiradaAtual.pedido);
                         }
 
                         if (window.Toast) {
@@ -366,7 +389,7 @@ export default {
                         if (window.Toast) {
                             window.Toast.fire({
                                 icon: 'error',
-                                title: 'Erro ao atualizar pagamento do pedido.'
+                                title: error?.response?.data?.message || 'Erro ao atualizar pagamento do pedido.'
                             });
                         }
                     }
@@ -427,7 +450,7 @@ export default {
                         if (window.Toast) {
                             window.Toast.fire({
                                 icon: 'error',
-                                title: 'Erro ao atualizar produção do pedido.'
+                                title: error?.response?.data?.message || 'Erro ao atualizar produção do pedido.'
                             });
                         }
                     }

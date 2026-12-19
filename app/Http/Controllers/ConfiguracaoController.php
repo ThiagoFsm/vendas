@@ -39,7 +39,8 @@ class ConfiguracaoController extends Controller
      *   (exceto quando marcado apenas como dependência de um produto específico).
      * - Desativar TipoProduto: desativa todos os produtos, sabores e tamanhos vinculados a ele,
      *   preservando sabores/tamanhos compartilhados com outro TipoProduto que continue ativo.
-     * - Sabor e Tamanho: independentes (inativar não desativa produtos já cadastrados).
+     * - Desativar Sabor ou Tamanho: desativa em cascata os produtos vinculados a eles
+     *   (sem afetar pedidos já criados).
      * - Desativar Produto: sem cascata.
      * - Ativar Produto: verifica se tipo, sabor e tamanho estão ativos; se houver inativos,
      *   exige confirmação e ativa essas dependências em cascata.
@@ -264,6 +265,28 @@ class ConfiguracaoController extends Controller
                 $tamanhosProtegidos
             );
 
+            $produtosInativadosPorSabores = 0;
+            if ($saboresInativadosIds !== []) {
+                $queryProdutosSabor = Produto::query()
+                    ->whereIn('sabor_id', $saboresInativadosIds)
+                    ->where('ativo', true);
+                if ($produtosAtivadosIds !== []) {
+                    $queryProdutosSabor->whereNotIn('id', $produtosAtivadosIds);
+                }
+                $produtosInativadosPorSabores = $queryProdutosSabor->update(['ativo' => false]);
+            }
+
+            $produtosInativadosPorTamanhos = 0;
+            if ($tamanhosInativadosIds !== []) {
+                $queryProdutosTamanho = Produto::query()
+                    ->whereIn('tamanho_id', $tamanhosInativadosIds)
+                    ->where('ativo', true);
+                if ($produtosAtivadosIds !== []) {
+                    $queryProdutosTamanho->whereNotIn('id', $produtosAtivadosIds);
+                }
+                $produtosInativadosPorTamanhos = $queryProdutosTamanho->update(['ativo' => false]);
+            }
+
             $ativadosPorTipos = $this->ativarVinculosPorTiposProdutos(
                 $tiposAtivadosIds,
                 $produtosInativadosIds,
@@ -279,7 +302,7 @@ class ConfiguracaoController extends Controller
             }
 
             return [
-                'produtos_inativados' => $inativadosPorTipos['produtos'],
+                'produtos_inativados' => $inativadosPorTipos['produtos'] + $produtosInativadosPorSabores + $produtosInativadosPorTamanhos,
                 'sabores_inativados' => $inativadosPorTipos['sabores'],
                 'tamanhos_inativados' => $inativadosPorTipos['tamanhos'],
                 'produtos_ativados' => $ativadosPorTipos['produtos'],
@@ -601,6 +624,12 @@ class ConfiguracaoController extends Controller
 
             if ($produtosExcluidosIds !== []) {
                 $queryProdutos->whereNotIn('id', $produtosExcluidosIds);
+            }
+            if ($saboresExcluidosIds !== []) {
+                $queryProdutos->whereNotIn('sabor_id', $saboresExcluidosIds);
+            }
+            if ($tamanhosExcluidosIds !== []) {
+                $queryProdutos->whereNotIn('tamanho_id', $tamanhosExcluidosIds);
             }
 
             $produtosAtivados = $queryProdutos->update(['ativo' => true]);

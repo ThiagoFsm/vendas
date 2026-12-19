@@ -47,7 +47,7 @@
                             <span class="fw-bold text-dark">@{{ formatarValor(dadosModal.dados.valor_total) }}</span>
                         </div>
                         <div class="col-md-3">
-                            <span class="text-muted small d-block">Valor Antecipado:</span>
+                            <span class="text-muted small d-block">Valor Pago:</span>
                             <span class="text-dark">@{{ formatarValor(dadosModal.dados.valor_antecipado) }}</span>
                         </div>
                         <div class="col-md-3">
