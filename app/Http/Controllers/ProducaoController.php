@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Pedido;
 use App\Models\Produto;
+use App\Models\Sabor;
+use App\Models\Tamanho;
+use App\Models\TipoProduto;
 use App\Services\ProducaoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -26,17 +29,25 @@ class ProducaoController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax() || $request->wantsJson()) {
-            $sabor_id = $request->input('sabor_id');
-            $tamanho_id = $request->input('tamanho_id');
-            $tipo_produto_id = $request->input('tipo_produto_id');
-            $pedidosFiltrados = $this->producaoService->filtarPedidos($sabor_id, $tamanho_id, $tipo_produto_id);
+            if ($request->filled('sabor_id') && $request->filled('tamanho_id')) {
+                $sabor_id = $request->input('sabor_id');
+                $tamanho_id = $request->input('tamanho_id');
+                $tipo_produto_id = $request->input('tipo_produto_id');
+                $pedidosFiltrados = $this->producaoService->filtarPedidos($sabor_id, $tamanho_id, $tipo_produto_id);
 
-            return response()->json($pedidosFiltrados);
+                return response()->json($pedidosFiltrados);
+            }
+
+            $itensProducao = $this->producaoService->listarItensProducao();
+
+            return response()->json($itensProducao);
         }
 
-        $tiposProdutos = $this->producaoService->listarTiposProdutosComSaboresETamanhos();
+        $sabores = Sabor::query()->where('ativo', true)->orderBy('descricao')->get(['id', 'descricao']);
+        $tamanhos = Tamanho::query()->where('ativo', true)->orderBy('id')->get(['id', 'descricao']);
+        $tiposProdutos = TipoProduto::query()->where('ativo', true)->orderBy('descricao')->get(['id', 'descricao']);
 
-        return view('producao.index', compact('tiposProdutos'));
+        return view('producao.index', compact('sabores', 'tamanhos', 'tiposProdutos'));
     }
 
     /**

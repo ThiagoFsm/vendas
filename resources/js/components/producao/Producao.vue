@@ -4,194 +4,145 @@
     export default {
         name: "producao",
         props: {
-            tipos_produtos: {
-                type: Array,
-                default: () => [],
-            },
             rota_producao: {
                 type: String,
                 default: '/vendas/producao',
             },
+            sabores_lista: {
+                type: Array,
+                default: () => [],
+            },
+            tamanhos_lista: {
+                type: Array,
+                default: () => [],
+            },
+            tipos_produtos_lista: {
+                type: Array,
+                default: () => [],
+            },
         },
-        data() {
-            const primeiroTipo = this.tipos_produtos && this.tipos_produtos.length > 0 ? this.tipos_produtos[0] : null;
-            const primeiroSabor = primeiroTipo && Array.isArray(primeiroTipo.sabores) && primeiroTipo.sabores.length > 0
-                ? primeiroTipo.sabores[0]
-                : null;
 
+        data() {
             return {
-                tipoSelecionadoId: primeiroTipo ? primeiroTipo.id : null,
-                saborSelecionadoId: primeiroSabor ? primeiroSabor.id : null,
-                carregandoTamanhoId: null,
-                modal: false,
-                dadosModal: [],
-                tipoModal: '',
-                saborModal: '',
-                tamanhoModal: '',
+                itens: [],
+                carregando: false,
+                marcandoChaves: {},
                 termoPesquisa: '',
+                filtroTipoProduto: '',
+                filtroSabor: '',
+                filtroTamanho: '',
+                filtroData: '',
+                filtroPeriodo: '',
                 filtroProducao: '',
             };
         },
 
-        methods: {
-            selecionarTipo(tipoId) {
-                this.tipoSelecionadoId = tipoId;
-                const tipo = this.tipos_produtos.find(t => t.id === tipoId);
-                const primeiroSabor = tipo && Array.isArray(tipo.sabores) && tipo.sabores.length > 0
-                    ? tipo.sabores[0]
-                    : null;
-                this.saborSelecionadoId = primeiroSabor ? primeiroSabor.id : null;
-            },
-
-            selecionarSabor(saborId) {
-                this.saborSelecionadoId = saborId;
-            },
-
-            limparFiltros() {
-                this.termoPesquisa = '';
-                this.filtroProducao = '';
-            },
-
-            async filtrarItens(tipo_produto_id, tipo_descricao, sabor_id, sabor_descricao, tamanho_id, tamanho_descricao = '') {
-                if (this.carregandoTamanhoId !== null) {
-                    return;
-                }
-
-                this.carregandoTamanhoId = tamanho_id;
-                try {
-                    this.limparFiltros();
-                    const endpoint = this.rota_producao || '/vendas/producao';
-                    const response = await axios.get(endpoint, {
-                        params: {
-                            tipo_produto_id: tipo_produto_id,
-                            sabor_id: sabor_id,
-                            tamanho_id: tamanho_id,
-                        },
-                    });
-                    if (response.status === 200 || response.status === 201) {
-                        this.dadosModal = response?.data || [];
-                        this.tipoModal = tipo_descricao || '';
-                        this.saborModal = sabor_descricao || '';
-                        this.tamanhoModal = tamanho_descricao || '';
-                        this.modal = true;
-                    }
-                } catch (error) {
-                    window.Toast.fire({
-                        icon: 'error',
-                        title: `Erro ao buscar produtos do sabor ${sabor_descricao}.`,
-                    });
-                } finally {
-                    this.carregandoTamanhoId = null;
-                }
-            },
-
-            async marcarProdutoComoFeito(pedido_id, produto_id, pedido_produto_id = null) {
-                const ok = await marcarComoFeito(pedido_id, produto_id, pedido_produto_id);
-                if (!ok) {
-                    return;
-                }
-
-                if (this.dadosModal && Array.isArray(this.dadosModal)) {
-                    const pedido = this.dadosModal.find(p => p.id === pedido_id);
-                    if (pedido && pedido.produtos) {
-                        pedido.produtos
-                            .filter(pr => {
-                                if (pedido_produto_id !== null && pr?.pivot?.id) {
-                                    return Number(pr.pivot.id) === Number(pedido_produto_id);
-                                }
-                                return pr.id === produto_id;
-                            })
-                            .forEach(prod => {
-                                if (prod && prod.pivot) {
-                                    this.$set(prod.pivot, 'produzido', true);
-                                }
-                            });
-                    }
-                }
-            },
-
-            fecharModal() {
-                this.modal = false;
-                this.tipoModal = '';
-                this.saborModal = '';
-                this.tamanhoModal = '';
-                this.limparFiltros();
-            },
+        async mounted() {
+            await this.buscarItens();
         },
 
         computed: {
-            tipoAtual() {
-                if (!this.tipos_produtos || this.tipos_produtos.length === 0) {
-                    return null;
+            tiposProdutos() {
+                if (!Array.isArray(this.tipos_produtos_lista)) {
+                    return [];
                 }
 
-                return this.tipos_produtos.find(tipo => tipo.id === this.tipoSelecionadoId) || this.tipos_produtos[0];
+                return [...this.tipos_produtos_lista]
+                    .filter(tipo => tipo && tipo.id)
+                    .sort((a, b) => (a.descricao || '').localeCompare(b.descricao || '', 'pt-BR'));
             },
 
-            saboresTipoAtual() {
-                return this.tipoAtual && Array.isArray(this.tipoAtual.sabores)
-                    ? this.tipoAtual.sabores
-                    : [];
-            },
-
-            saborAtual() {
-                if (!this.saboresTipoAtual || this.saboresTipoAtual.length === 0) {
-                    return null;
+            sabores() {
+                if (!Array.isArray(this.sabores_lista)) {
+                    return [];
                 }
 
-                return this.saboresTipoAtual.find(sabor => sabor.id === this.saborSelecionadoId) || this.saboresTipoAtual[0];
+                return [...this.sabores_lista]
+                    .filter(sabor => sabor && sabor.id)
+                    .sort((a, b) => (a.descricao || '').localeCompare(b.descricao || '', 'pt-BR'));
             },
 
-            tamanhosSaborAtual() {
-                return this.saborAtual && Array.isArray(this.saborAtual.tamanhos)
-                    ? this.saborAtual.tamanhos
-                    : [];
+            tamanhos() {
+                if (!Array.isArray(this.tamanhos_lista)) {
+                    return [];
+                }
+
+                return [...this.tamanhos_lista]
+                    .filter(tamanho => tamanho && tamanho.id)
+                    .sort((a, b) => Number(a.id) - Number(b.id));
             },
 
             hasFiltrosAtivos() {
-                return Boolean(this.termoPesquisa || this.filtroProducao);
+                return Boolean(
+                    this.termoPesquisa ||
+                    this.filtroTipoProduto ||
+                    this.filtroSabor ||
+                    this.filtroTamanho ||
+                    this.filtroData ||
+                    this.filtroPeriodo ||
+                    this.filtroProducao
+                );
             },
 
-            itensModal() {
-                if (!this.dadosModal || !Array.isArray(this.dadosModal)) return [];
+            itensFiltrados() {
+                if (!Array.isArray(this.itens)) {
+                    return [];
+                }
 
-                const itens = [];
-                this.dadosModal.forEach(pedido => {
-                    if (Array.isArray(pedido.produtos)) {
-                        pedido.produtos.forEach((produto, idx) => {
-                            const pivotId = produto.pivot && produto.pivot.id ? produto.pivot.id : null;
-                            itens.push({
-                                chave: pivotId ? `pivot-${pivotId}` : `${pedido.id}-${produto.id}-${idx}`,
-                                pedido_id: pedido.id,
-                                pivot_id: pivotId,
-                                cliente_nome: pedido.cliente?.nome || '-',
-                                produto: produto,
-                            });
-                        });
-                    }
-                });
+                const normalizar = (texto) => (texto || '')
+                    .toString()
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '');
 
-                return itens;
-            },
+                const termoNormalizado = this.termoPesquisa && this.termoPesquisa.trim()
+                    ? normalizar(this.termoPesquisa.trim())
+                    : '';
 
-            dadosModalFiltrados() {
-                return this.itensModal.filter(item => {
-                    // 1. Filtro por Cliente
-                    if (this.termoPesquisa && this.termoPesquisa.trim()) {
-                        const normalizar = (texto) => (texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-                        const termo = normalizar(this.termoPesquisa.trim());
+                return this.itens.filter(item => {
+                    // 1. Pesquisa por nome do cliente
+                    if (termoNormalizado) {
                         const nomeCliente = normalizar(item.cliente_nome);
-                        if (!nomeCliente.includes(termo)) {
+                        if (!nomeCliente.includes(termoNormalizado)) {
                             return false;
                         }
                     }
 
-                    // 2. Filtro por Produção (feito ou à fazer)
-                    const produzido = Boolean(item.produto?.pivot?.produzido);
-                    if (this.filtroProducao === 'feito' && !produzido) {
+                    // 2. Filtro por Tipo de Produto
+                    if (this.filtroTipoProduto && String(item.tipo_produto_id) !== String(this.filtroTipoProduto)) {
                         return false;
                     }
-                    if (this.filtroProducao === 'a_fazer' && produzido) {
+
+                    // 3. Filtro por Sabor
+                    if (this.filtroSabor && String(item.sabor_id) !== String(this.filtroSabor)) {
+                        return false;
+                    }
+
+                    // 4. Filtro por Tamanho
+                    if (this.filtroTamanho && String(item.tamanho_id) !== String(this.filtroTamanho)) {
+                        return false;
+                    }
+
+                    // 5. Filtro por Data
+                    if (this.filtroData) {
+                        if (!item.data || !String(item.data).startsWith(this.filtroData)) {
+                            return false;
+                        }
+                    }
+
+                    // 6. Filtro por Período (Manhã, Tarde, Noite)
+                    if (this.filtroPeriodo && item.periodo !== this.filtroPeriodo) {
+                        return false;
+                    }
+
+                    // 7. Filtro por Status de Produção
+                    if (this.filtroProducao === 'feito' && !item.produzido) {
+                        return false;
+                    }
+                    if (this.filtroProducao === 'a_fazer' && item.produzido) {
+                        return false;
+                    }
+                    if (this.filtroProducao === 'pronta_entrega' && !item.pronta_entrega) {
                         return false;
                     }
 
@@ -200,21 +151,94 @@
             },
 
             totalItens() {
-                return this.dadosModalFiltrados.reduce((acc, item) => {
-                    return acc + Number(item.produto?.pivot?.quantidade || 0);
-                }, 0);
+                return this.itensFiltrados.reduce((acc, item) => acc + Number(item.quantidade || 0), 0);
             },
 
             totalItensFeitos() {
-                return this.dadosModalFiltrados.reduce((acc, item) => {
-                    return item.produto?.pivot?.produzido
-                        ? acc + Number(item.produto?.pivot?.quantidade || 0)
-                        : acc;
+                return this.itensFiltrados.reduce((acc, item) => {
+                    return item.produzido ? acc + Number(item.quantidade || 0) : acc;
                 }, 0);
             },
 
             totalItensAFazer() {
                 return this.totalItens - this.totalItensFeitos;
+            },
+        },
+
+        methods: {
+            async buscarItens() {
+                this.carregando = true;
+                try {
+                    const endpoint = this.rota_producao || '/vendas/producao';
+                    const response = await axios.get(endpoint);
+                    this.itens = Array.isArray(response?.data) ? response.data : [];
+                } catch (error) {
+                    window.Toast.fire({
+                        icon: 'error',
+                        title: 'Erro ao carregar itens de produção.',
+                    });
+                } finally {
+                    this.carregando = false;
+                }
+            },
+
+            limparFiltros() {
+                this.termoPesquisa = '';
+                this.filtroTipoProduto = '';
+                this.filtroSabor = '';
+                this.filtroTamanho = '';
+                this.filtroData = '';
+                this.filtroPeriodo = '';
+                this.filtroProducao = '';
+            },
+
+            formatarData(dataStr) {
+                if (!dataStr) return '-';
+                if (typeof dataStr === 'string' && dataStr.includes('-')) {
+                    const partes = dataStr.split('T')[0].split('-');
+                    if (partes.length === 3) {
+                        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+                    }
+                }
+                return dataStr;
+            },
+
+            formatarHora(horaStr) {
+                if (!horaStr) return '';
+                if (typeof horaStr === 'string' && horaStr.length >= 5) {
+                    return horaStr.slice(0, 5);
+                }
+                return horaStr;
+            },
+
+            classePeriodo(periodo) {
+                if (periodo === 'Manhã') return 'badge-vendas-warning';
+                if (periodo === 'Tarde') return 'badge-vendas-primary';
+                if (periodo === 'Noite') return 'badge-vendas-dark';
+                return 'badge-vendas-neutral';
+            },
+
+            iconePeriodo(periodo) {
+                if (periodo === 'Manhã') return 'bi-sunrise';
+                if (periodo === 'Tarde') return 'bi-sun';
+                if (periodo === 'Noite') return 'bi-moon-stars';
+                return 'bi-clock';
+            },
+
+            async marcarProdutoComoFeito(item) {
+                if (!item || item.produzido || this.marcandoChaves[item.chave]) {
+                    return;
+                }
+
+                this.$set(this.marcandoChaves, item.chave, true);
+                try {
+                    const ok = await marcarComoFeito(item.pedido_id, item.produto_id, item.pivot_id);
+                    if (ok) {
+                        this.$set(item, 'produzido', true);
+                    }
+                } finally {
+                    this.$delete(this.marcandoChaves, item.chave);
+                }
             },
         },
     };
