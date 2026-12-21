@@ -108,16 +108,16 @@
 
         <div class="card-body p-0">
             <div class="producao-listagem-scroll">
-                <table class="table table-hover align-middle table-sticky table-bordered-custom mb-0">
+                <table class="table table-hover align-middle table-sticky table-bordered-custom vendas-table-fixed producao-table-fixed mb-0">
                     <thead>
                     <tr class="text-center">
-                        <th class="text-start">Sabor</th>
-                        <th style="width: 120px;">Quantidade</th>
-                        <th style="width: 140px;">Tamanho</th>
-                        <th class="text-start">Cliente</th>
-                        <th style="width: 150px;">Data</th>
-                        <th style="width: 160px;">Período</th>
-                        <th style="width: 210px;">Produção</th>
+                        <th class="text-start" style="width: 20%;">Sabor</th>
+                        <th style="width: 9%;">Quantidade</th>
+                        <th style="width: 10%;">Tamanho</th>
+                        <th class="text-start" style="width: 22%;">Cliente</th>
+                        <th style="width: 11%;">Data</th>
+                        <th style="width: 11%;">Período</th>
+                        <th style="width: 17%;">Produção</th>
                     </tr>
                     </thead>
                     <tbody>

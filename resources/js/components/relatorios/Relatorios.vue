@@ -19,8 +19,11 @@ export default {
             abaAtiva: 'pedidos',
             carregando: false,
             termoBuscaPedidos: '',
+            filtroVendedor: '',
+            filtroPagamento: '',
             termoBuscaSobremesas: '',
             pedidos: [],
+            vendedores: [],
             sobremesas: []
         };
     },
@@ -34,20 +37,62 @@ export default {
             return this.abas.find(a => a.id === this.abaAtiva) || this.abas[0];
         },
 
+        vendedoresDisponiveis() {
+            const mapa = new Map();
+            if (Array.isArray(this.vendedores)) {
+                this.vendedores.forEach(v => {
+                    if (v && v.id) {
+                        mapa.set(Number(v.id), v.nome);
+                    }
+                });
+            }
+            if (Array.isArray(this.pedidos)) {
+                this.pedidos.forEach(p => {
+                    if (p.vendedor_id && !mapa.has(Number(p.vendedor_id))) {
+                        mapa.set(Number(p.vendedor_id), p.vendedor || '-');
+                    }
+                });
+            }
+            return Array.from(mapa, ([id, nome]) => ({ id, nome }))
+                .sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
+        },
+
+        hasFiltrosPedidosAtivos() {
+            return Boolean(this.termoBuscaPedidos || this.filtroVendedor || this.filtroPagamento);
+        },
+
         pedidosFiltrados() {
             const termo = this.normalizarTexto(this.termoBuscaPedidos);
-            if (!termo) {
-                return this.pedidos;
-            }
+            const termoNumero = termo.replace(/#/g, '');
 
             return this.pedidos.filter(pedido => {
-                const numero = String(pedido.id || '');
-                const cliente = this.normalizarTexto(pedido.cliente);
-                const vendedor = this.normalizarTexto(pedido.vendedor);
+                if (this.filtroVendedor && String(pedido.vendedor_id) !== String(this.filtroVendedor)) {
+                    return false;
+                }
 
-                return numero.includes(termo.replace('#', '')) ||
-                    cliente.includes(termo) ||
-                    vendedor.includes(termo);
+                if (this.filtroPagamento === 'pago' && !pedido.pago) {
+                    return false;
+                }
+
+                if (this.filtroPagamento === 'pendente' && pedido.pago) {
+                    return false;
+                }
+
+                if (termo) {
+                    const numero = String(pedido.id || '');
+                    const cliente = this.normalizarTexto(pedido.cliente);
+                    const vendedor = this.normalizarTexto(pedido.vendedor);
+
+                    const match = (termoNumero && numero.includes(termoNumero)) ||
+                        cliente.includes(termo) ||
+                        vendedor.includes(termo);
+
+                    if (!match) {
+                        return false;
+                    }
+                }
+
+                return true;
             });
         },
 
@@ -103,12 +148,19 @@ export default {
             this.abaAtiva = abaId;
         },
 
+        limparFiltrosPedidos() {
+            this.termoBuscaPedidos = '';
+            this.filtroVendedor = '';
+            this.filtroPagamento = '';
+        },
+
         async carregarDados() {
             this.carregando = true;
             try {
                 const endpoint = this.rota_relatorios || '/vendas/relatorios';
                 const response = await axios.get(endpoint);
                 this.pedidos = Array.isArray(response?.data?.pedidos) ? response.data.pedidos : [];
+                this.vendedores = Array.isArray(response?.data?.vendedores) ? response.data.vendedores : [];
                 this.sobremesas = Array.isArray(response?.data?.sobremesas) ? response.data.sobremesas : [];
             } catch (error) {
                 window.Toast?.fire({

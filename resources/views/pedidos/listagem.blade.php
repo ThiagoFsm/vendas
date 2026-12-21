@@ -78,19 +78,19 @@
             </div>
         </div>
         <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-hover align-middle table-bordered-custom mb-0">
+            <div class="pedidos-listagem-scroll">
+                <table class="table table-hover align-middle table-sticky table-bordered-custom vendas-table-fixed pedidos-table-fixed mb-0">
                     <thead>
                     <tr class="text-center">
-                        <th style="width: 120px;">Nº Pedido</th>
-                        <th class="text-start">Cliente</th>
-                        <th>Vendedor</th>
-                        <th style="width: 90px;">Qtd</th>
-                        <th>Valor Total</th>
-                        <th>Pagamento</th>
-                        <th>Produção</th>
-                        <th>Entrega/Retirada</th>
-                        <th style="width: 340px;">Ações</th>
+                        <th style="width: 10%;">Nº Pedido</th>
+                        <th class="text-start" style="width: 15%;">Cliente</th>
+                        <th style="width: 10%;">Vendedor</th>
+                        <th style="width: 5%;">Qtd</th>
+                        <th style="width: 9%;">Valor Total</th>
+                        <th style="width: 13%;">Pagamento</th>
+                        <th style="width: 7%;">Produção</th>
+                        <th style="width: 8%;">Entrega/Retirada</th>
+                        <th style="width: 23%;">Ações</th>
                     </tr>
                     </thead>
                     <tbody>

@@ -123,6 +123,23 @@
                                 <span>Uber</span>
                             </label>
                         </div>
+
+                        <div class="mt-3">
+                            <label for="edit_origem" class="form-label fw-bold small text-muted text-uppercase">
+                                Saindo de <span class="text-danger">*</span>
+                            </label>
+                            <select
+                                id="edit_origem"
+                                class="form-select"
+                                v-model="formEditar.origem"
+                                required
+                                style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
+                            >
+                                <option value="">Selecione o local de saída...</option>
+                                <option value="Jacy">Jacy</option>
+                                <option value="Tiradentes">Tiradentes</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -154,14 +171,15 @@
                     </div>
                 </div>
 
-                <!-- Seção 3B: Endereço e Valor do Uber (quando modalidade for Uber) -->
-                <div v-if="formEditar.modalidade === 'uber'" class="card mb-4" style="border: 1.5px solid #d1d5db; border-radius: 10px;">
+                <!-- Seção 3B: Endereço (e Valor do Uber quando modalidade for Uber) -->
+                <div class="card mb-4" style="border: 1.5px solid #d1d5db; border-radius: 10px;">
                     <div class="card-header bg-white border-bottom fw-bold text-dark py-2 px-3">
-                        <i class="bi bi-geo-alt text-danger me-1"></i> Endereço e Valor do Uber
+                        <i class="bi bi-geo-alt text-danger me-1"></i>
+                        @{{ formEditar.modalidade === 'uber' ? 'Endereço e Valor do Uber' : 'Endereço de Destino' }}
                     </div>
                     <div class="card-body p-3">
                         <div class="row g-3">
-                            <div class="col-12">
+                            <div v-if="formEditar.modalidade === 'uber'" class="col-12">
                                 <label for="edit_valor_uber" class="form-label fw-bold small text-muted text-uppercase">
                                     Valor Uber (R$) <span class="text-muted fw-normal text-lowercase">(opcional)</span>
                                 </label>
@@ -186,7 +204,7 @@
                                     id="edit_bairro_id"
                                     class="form-select"
                                     v-model="formEditar.bairro_id"
-                                    :required="formEditar.modalidade === 'uber'"
+                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                                     <option value="">Selecione o bairro...</option>
@@ -205,7 +223,7 @@
                                     class="form-control"
                                     placeholder="Ex: Rua das Flores"
                                     v-model="formEditar.rua"
-                                    :required="formEditar.modalidade === 'uber'"
+                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                             </div>
@@ -219,7 +237,7 @@
                                     class="form-control text-center"
                                     placeholder="Nº"
                                     v-model="formEditar.numero"
-                                    :required="formEditar.modalidade === 'uber'"
+                                    required
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                             </div>

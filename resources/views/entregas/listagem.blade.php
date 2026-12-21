@@ -112,18 +112,18 @@
         <!-- Tabela de Entregas -->
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle table-bordered-custom mb-0">
+                <table class="table table-hover align-middle table-bordered-custom vendas-table-fixed entregas-table-fixed mb-0">
                     <thead>
                     <tr class="text-center">
-                        <th style="width: 80px;">ID</th>
-                        <th class="text-start">Cliente</th>
-                        <th>Entregador (a)</th>
-                        <th class="text-start">Endereço</th>
-                        <th>Data / Período / Hora</th>
-                        <th>Valor Pedido</th>
-                        <th>Status Pedido</th>
-                        <th style="width: 155px;">Realizada</th>
-                        <th style="width: 265px;">Ações</th>
+                        <th style="width: 5%;">ID</th>
+                        <th class="text-start" style="width: 13%;">Cliente</th>
+                        <th style="width: 10%;">Entregador (a)</th>
+                        <th class="text-start" style="width: 15%;">Endereço</th>
+                        <th style="width: 12%;">Data / Período / Hora</th>
+                        <th style="width: 9%;">Saindo de</th>
+                        <th style="width: 9%;">Status Pedido</th>
+                        <th style="width: 10%;">Realizada</th>
+                        <th style="width: 17%;">Ações</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -177,12 +177,10 @@
                                 </small>
                             </td>
                             <td>
-                                <span class="text-dark">
-                                    @{{ formatarValor(entrega.pedido ? entrega.pedido.valor_total : 0) }}
+                                <span v-if="entrega.origem" class="badge-vendas badge-vendas-info badge-vendas-sm">
+                                    <i class="bi bi-geo-alt-fill"></i> @{{ entrega.origem }}
                                 </span>
-                                <span v-if="entrega.valor_uber" class="small text-muted d-block">
-                                    Uber: @{{ formatarValor(entrega.valor_uber) }}
-                                </span>
+                                <span v-else class="text-muted">-</span>
                             </td>
                             <td>
                                 <div class="d-flex flex-column gap-1 align-items-center" v-if="entrega.pedido">

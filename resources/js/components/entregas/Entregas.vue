@@ -36,6 +36,7 @@ export default {
                 periodo: '',
                 horas: '',
                 realizada: false,
+                origem: '',
                 entregador_id: '',
                 bairro_id: '',
                 rua: '',
@@ -82,6 +83,7 @@ export default {
                     const nomeEntregador = normalizar(entrega.entregador?.nome);
                     const rua = normalizar(entrega.rua);
                     const bairro = normalizar(entrega.bairro?.descricao);
+                    const origem = normalizar(entrega.origem);
                     const idEntrega = normalizar(entrega.id);
                     const idPedido = normalizar(entrega.pedido?.id);
 
@@ -91,6 +93,7 @@ export default {
                         nomeEntregador.includes(termo) ||
                         rua.includes(termo) ||
                         bairro.includes(termo) ||
+                        origem.includes(termo) ||
                         idEntrega.includes(termo) ||
                         idPedido.includes(termo);
 
@@ -298,6 +301,7 @@ export default {
                 periodo: entrega.periodo || '',
                 horas: entrega.horas ? entrega.horas.substring(0, 5) : '',
                 realizada: !!entrega.realizada,
+                origem: entrega.origem || '',
                 entregador_id: entrega.entregador_id || '',
                 bairro_id: entrega.bairro_id || '',
                 rua: entrega.rua || '',
@@ -334,6 +338,16 @@ export default {
                 }
             }
 
+            if (!this.formEditar.origem) {
+                if (window.Toast) {
+                    window.Toast.fire({
+                        icon: 'warning',
+                        title: 'Selecione o local de saída (Jacy ou Tiradentes).'
+                    });
+                }
+                return;
+            }
+
             // Validação de acordo com a modalidade
             if (this.formEditar.modalidade === 'entrega' && !this.formEditar.entregador_id) {
                 if (window.Toast) {
@@ -345,16 +359,14 @@ export default {
                 return;
             }
 
-            if (this.formEditar.modalidade === 'uber') {
-                if (!this.formEditar.bairro_id || !this.formEditar.rua || !this.formEditar.numero) {
-                    if (window.Toast) {
-                        window.Toast.fire({
-                            icon: 'warning',
-                            title: 'Preencha bairro, rua e número para a entrega por Uber.'
-                        });
-                    }
-                    return;
+            if (!this.formEditar.bairro_id || !this.formEditar.rua || !this.formEditar.numero) {
+                if (window.Toast) {
+                    window.Toast.fire({
+                        icon: 'warning',
+                        title: 'Preencha bairro, rua e número para a entrega.'
+                    });
                 }
+                return;
             }
 
             this.salvando = true;
@@ -366,11 +378,12 @@ export default {
                     periodo: this.formEditar.periodo || null,
                     horas: this.formEditar.horas || null,
                     realizada: !!this.formEditar.realizada,
+                    origem: this.formEditar.origem,
                     entregador_id: this.formEditar.modalidade === 'entrega' ? (this.formEditar.entregador_id || null) : null,
                     valor_uber: this.formEditar.modalidade === 'uber' ? (this.formEditar.valor_uber || null) : null,
-                    bairro_id: this.formEditar.modalidade === 'uber' ? (this.formEditar.bairro_id || null) : null,
-                    rua: this.formEditar.modalidade === 'uber' ? (this.formEditar.rua || null) : null,
-                    numero: this.formEditar.modalidade === 'uber' ? (this.formEditar.numero || null) : null
+                    bairro_id: this.formEditar.bairro_id || null,
+                    rua: this.formEditar.rua || null,
+                    numero: this.formEditar.numero || null
                 };
 
                 const response = await axios.post(endpoint, payload);

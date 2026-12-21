@@ -12,6 +12,7 @@ use Faker\Generator as FakerGenerator;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class SimularVendas extends Command
@@ -38,6 +39,12 @@ class SimularVendas extends Command
         $quantidade = (int) $this->option('quantidade');
         if ($quantidade < 1) {
             $this->error('A quantidade deve ser um número inteiro maior ou igual a 1.');
+
+            return self::FAILURE;
+        }
+
+        if (!Schema::hasColumn('entregas', 'origem')) {
+            $this->error("A coluna 'origem' ainda não existe na tabela 'entregas'. Execute 'php artisan migrate' antes de simular vendas.");
 
             return self::FAILURE;
         }
@@ -85,6 +92,8 @@ class SimularVendas extends Command
             'entrega' => 0,
             'retirada' => 0,
             'uber' => 0,
+            'origem_jacy' => 0,
+            'origem_tiradentes' => 0,
             'pago_exato' => 0,
             'pago_com_troco' => 0,
             'parcial' => 0,
@@ -162,6 +171,13 @@ class SimularVendas extends Command
                     $resumo['clientes']++;
                     $resumo['pedidos']++;
                     $resumo[$modalidade]++;
+                    if ($modalidade === 'entrega' || $modalidade === 'uber') {
+                        if (($dadosEntregaRetirada['origem'] ?? null) === 'Jacy') {
+                            $resumo['origem_jacy']++;
+                        } elseif (($dadosEntregaRetirada['origem'] ?? null) === 'Tiradentes') {
+                            $resumo['origem_tiradentes']++;
+                        }
+                    }
                     $resumo['total_itens'] += (int) $pedido->quantidade_itens;
                     $resumo['valor_total'] = round($resumo['valor_total'] + (float) $pedido->valor_total, 2);
 
@@ -199,6 +215,8 @@ class SimularVendas extends Command
                 ['Entregas (entregador)', (string) $resumo['entrega']],
                 ['Retiradas (Jacy / Tiradentes)', (string) $resumo['retirada']],
                 ['Entregas via Uber', (string) $resumo['uber']],
+                ['Saídas de Jacy (Entrega + Uber)', (string) $resumo['origem_jacy']],
+                ['Saídas de Tiradentes (Entrega + Uber)', (string) $resumo['origem_tiradentes']],
                 ['Pagos integralmente', (string) $resumo['pago_exato']],
                 ['Pagos com troco', (string) $resumo['pago_com_troco']],
                 ['Pagamento parcial (sinal)', (string) $resumo['parcial']],
@@ -260,7 +278,7 @@ class SimularVendas extends Command
 
     /**
      * @param  Collection<int, Produto>  $produtosAtivos
-     * @return list<array{produto_id: int, quantidade: int, produzido: bool, pronta_entrega: bool}>
+     * @return list<array{produto_id: int, quantidade: int, pronta_entrega: bool}>
      */
     private function sortearItensPedido(Collection $produtosAtivos): array
     {
@@ -292,7 +310,6 @@ class SimularVendas extends Command
             $itens[] = [
                 'produto_id' => (int) $produto->id,
                 'quantidade' => $qtd,
-                'produzido' => false,
                 'pronta_entrega' => false,
             ];
         }
@@ -324,11 +341,11 @@ class SimularVendas extends Command
         $horas = random_int(1, 100) <= 80 ? $horasLista[array_rand($horasLista)] : null;
         $data = now()->addDays(random_int(0, 5))->format('Y-m-d');
 
-        if ($modalidade === 'retirada') {
-            $locaisRetirada = ['Jacy', 'Tiradentes'];
+        $locais = ['Jacy', 'Tiradentes'];
 
+        if ($modalidade === 'retirada') {
             return [
-                'bairro' => $locaisRetirada[array_rand($locaisRetirada)],
+                'bairro' => $locais[array_rand($locais)],
                 'data' => $data,
                 'periodo' => $periodo,
                 'horas' => $horas,
@@ -340,6 +357,7 @@ class SimularVendas extends Command
             $valorUber = random_int(1, 100) <= 85 ? $valoresUber[array_rand($valoresUber)] : null;
 
             return [
+                'origem' => $locais[array_rand($locais)],
                 'bairro_id' => $bairroIds[array_rand($bairroIds)],
                 'rua' => $faker->streetName(),
                 'numero' => (string) random_int(15, 2490),
@@ -351,7 +369,11 @@ class SimularVendas extends Command
         }
 
         return [
+            'origem' => $locais[array_rand($locais)],
             'entregador_id' => $vendedorIds[array_rand($vendedorIds)],
+            'bairro_id' => $bairroIds[array_rand($bairroIds)],
+            'rua' => $faker->streetName(),
+            'numero' => (string) random_int(15, 2490),
             'data' => $data,
             'periodo' => $periodo,
             'horas' => $horas,

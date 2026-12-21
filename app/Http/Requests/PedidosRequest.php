@@ -52,7 +52,7 @@ class PedidosRequest extends FormRequest
 
         $entregaRetirada = $this->input('entrega_retirada');
         if (is_array($entregaRetirada)) {
-            foreach (['data', 'periodo', 'horas', 'bairro', 'bairro_id', 'rua', 'numero', 'entregador_id'] as $campo) {
+            foreach (['data', 'periodo', 'horas', 'bairro', 'bairro_id', 'rua', 'numero', 'entregador_id', 'origem'] as $campo) {
                 if (array_key_exists($campo, $entregaRetirada) && $entregaRetirada[$campo] === '') {
                     $entregaRetirada[$campo] = null;
                 }
@@ -117,14 +117,17 @@ class PedidosRequest extends FormRequest
             // retirada
             'entrega_retirada.bairro' => 'required_if:tipo_entrega_retirada,retirada|nullable|string|in:Jacy,Tiradentes',
 
-            // uber
-            'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber|nullable|integer|exists:bairros,id',
-            'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:255',
-            'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:50',
+            // endereço (obrigatório para uber e entrega)
+            'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|integer|exists:bairros,id',
+            'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|string|max:255',
+            'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|string|max:50',
             'entrega_retirada.valor_uber' => 'sometimes|nullable|numeric|min:0|max:999999.99',
 
             // entrega
             'entrega_retirada.entregador_id' => 'required_if:tipo_entrega_retirada,entrega|nullable|integer|exists:vendedores,id',
+
+            // origem (obrigatório para uber e entrega)
+            'entrega_retirada.origem' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|string|in:Jacy,Tiradentes',
 
             'valor_antecipado' => 'sometimes|nullable|numeric|min:0|max:999999.99',
             'valor_total' => 'sometimes|numeric|min:0|max:999999.99',
@@ -159,14 +162,16 @@ class PedidosRequest extends FormRequest
 
             'entrega_retirada.bairro.required_if' => 'Selecione o bairro da retirada.',
             'entrega_retirada.bairro.in' => 'O local da retirada deve ser Jacy ou Tiradentes.',
-            'entrega_retirada.bairro_id.required_if' => 'Selecione o bairro para o envio por Uber.',
+            'entrega_retirada.bairro_id.required_if' => 'Selecione o bairro da entrega.',
             'entrega_retirada.bairro_id.exists' => 'O bairro informado não foi encontrado.',
-            'entrega_retirada.rua.required_if' => 'Informe a rua para o envio por Uber.',
-            'entrega_retirada.numero.required_if' => 'Informe o número do endereço para o envio por Uber.',
+            'entrega_retirada.rua.required_if' => 'Informe a rua da entrega.',
+            'entrega_retirada.numero.required_if' => 'Informe o número do endereço da entrega.',
             'entrega_retirada.valor_uber.numeric' => 'O valor do Uber deve ser numérico.',
             'entrega_retirada.valor_uber.min' => 'O valor do Uber não pode ser negativo.',
             'entrega_retirada.entregador_id.required_if' => 'Selecione o entregador responsável.',
             'entrega_retirada.entregador_id.exists' => 'O entregador informado não foi encontrado.',
+            'entrega_retirada.origem.required_if' => 'Selecione o local de saída (Jacy ou Tiradentes).',
+            'entrega_retirada.origem.in' => 'O local de saída deve ser Jacy ou Tiradentes.',
 
             'valor_antecipado.numeric' => 'O valor antecipado deve ser numérico.',
             'valor_antecipado.min' => 'O valor antecipado não pode ser negativo.',

@@ -92,20 +92,58 @@ class ConfiguracaoController extends Controller
         $ativarDependencias = (bool) ($dados['ativar_dependencias'] ?? false);
         $tiposSemCascata = array_map('intval', $dados['tipos_sem_cascata'] ?? []);
 
+        $tipoProdutoIdsEnviados = array_values(array_unique(array_map(
+            static fn (array $item): int => (int) $item['id'],
+            $dados['tipoProdutos'] ?? []
+        )));
+        $statusAtualTipos = $tipoProdutoIdsEnviados !== []
+            ? TipoProduto::query()
+                ->whereIn('id', $tipoProdutoIdsEnviados)
+                ->pluck('ativo', 'id')
+                ->map(static fn ($ativo): bool => (bool) $ativo)
+                ->all()
+            : [];
+
         $overrides = [
             'tipo_produto' => [],
             'sabor' => [],
             'tamanho' => [],
         ];
 
+        $tiposComCascataAtivacao = [];
         foreach ($dados['tipoProdutos'] ?? [] as $item) {
-            $overrides['tipo_produto'][(int) $item['id']] = (bool) $item['ativo'];
+            $tipoId = (int) $item['id'];
+            $ativoNovo = (bool) $item['ativo'];
+            $overrides['tipo_produto'][$tipoId] = $ativoNovo;
+
+            $estavaAtivo = $statusAtualTipos[$tipoId] ?? false;
+            if ($ativoNovo && !$estavaAtivo && !in_array($tipoId, $tiposSemCascata, true)) {
+                $tiposComCascataAtivacao[] = $tipoId;
+            }
         }
         foreach ($dados['sabores'] ?? [] as $item) {
             $overrides['sabor'][(int) $item['id']] = (bool) $item['ativo'];
         }
         foreach ($dados['tamanhos'] ?? [] as $item) {
             $overrides['tamanho'][(int) $item['id']] = (bool) $item['ativo'];
+        }
+
+        // Sabores e tamanhos que serão ativados pela cascata de TipoProduto já entram como ativos na checagem
+        if ($tiposComCascataAtivacao !== []) {
+            $produtosCascata = Produto::query()
+                ->whereIn('tipo_produto_id', $tiposComCascataAtivacao)
+                ->get(['sabor_id', 'tamanho_id']);
+
+            foreach ($produtosCascata as $produtoCascata) {
+                $saborId = (int) $produtoCascata->sabor_id;
+                $tamanhoId = (int) $produtoCascata->tamanho_id;
+                if ($saborId > 0 && !array_key_exists($saborId, $overrides['sabor'])) {
+                    $overrides['sabor'][$saborId] = true;
+                }
+                if ($tamanhoId > 0 && !array_key_exists($tamanhoId, $overrides['tamanho'])) {
+                    $overrides['tamanho'][$tamanhoId] = true;
+                }
+            }
         }
 
         $produtosAtivadosIds = [];
@@ -161,6 +199,7 @@ class ConfiguracaoController extends Controller
 
         $resumoCascata = DB::transaction(function () use (
             $dados,
+            $statusAtualTipos,
             $tiposSemCascata,
             $dependenciasInativas,
             $produtosAtivadosIds,
@@ -195,6 +234,7 @@ class ConfiguracaoController extends Controller
             }
 
             $saboresInativadosIds = [];
+            $saboresAtivadosIds = [];
             foreach ($dados['sabores'] ?? [] as $item) {
                 $saborId = (int) $item['id'];
                 $ativo = (bool) $item['ativo'];
@@ -207,12 +247,15 @@ class ConfiguracaoController extends Controller
                     ->where('id', $saborId)
                     ->update(['ativo' => $ativo]);
 
-                if (!$ativo) {
+                if ($ativo) {
+                    $saboresAtivadosIds[] = $saborId;
+                } else {
                     $saboresInativadosIds[] = $saborId;
                 }
             }
 
             $tamanhosInativadosIds = [];
+            $tamanhosAtivadosIds = [];
             foreach ($dados['tamanhos'] ?? [] as $item) {
                 $tamanhoId = (int) $item['id'];
                 $ativo = (bool) $item['ativo'];
@@ -225,7 +268,9 @@ class ConfiguracaoController extends Controller
                     ->where('id', $tamanhoId)
                     ->update(['ativo' => $ativo]);
 
-                if (!$ativo) {
+                if ($ativo) {
+                    $tamanhosAtivadosIds[] = $tamanhoId;
+                } else {
                     $tamanhosInativadosIds[] = $tamanhoId;
                 }
             }
@@ -240,15 +285,17 @@ class ConfiguracaoController extends Controller
                     continue;
                 }
 
+                $estavaAtivo = $statusAtualTipos[$tipoId] ?? false;
+
                 TipoProduto::query()
                     ->where('id', $tipoId)
                     ->update(['ativo' => $ativo]);
 
-                if ($ativo) {
+                if ($ativo && !$estavaAtivo) {
                     if (!in_array($tipoId, $tiposSemCascata, true)) {
                         $tiposAtivadosIds[] = $tipoId;
                     }
-                } else {
+                } elseif (!$ativo && $estavaAtivo) {
                     $tiposInativadosIds[] = $tipoId;
                 }
             }
@@ -261,8 +308,8 @@ class ConfiguracaoController extends Controller
             $inativadosPorTipos = $this->inativarVinculosTiposProdutos(
                 $tiposInativadosIds,
                 $produtosAtivadosIds,
-                $saboresProtegidos,
-                $tamanhosProtegidos
+                array_values(array_unique(array_merge($saboresProtegidos, $saboresAtivadosIds))),
+                array_values(array_unique(array_merge($tamanhosProtegidos, $tamanhosAtivadosIds)))
             );
 
             $produtosInativadosPorSabores = 0;

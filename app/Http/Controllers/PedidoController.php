@@ -184,18 +184,6 @@ class PedidoController extends Controller
     }
 
     /**
-     * @param PedidosRequest $request
-     * @param Pedido|null $pedido
-     * @return JsonResponse
-     * @throws Throwable
-     */
-    public function update(PedidosRequest $request, ?Pedido $pedido = null): JsonResponse
-    {
-        $id = $pedido ? $pedido->id : $request->input('pedidoId');
-        return $this->store($request, $id);
-    }
-
-    /**
      * @param Request $request
      * @param Pedido|null $pedido
      * @return JsonResponse
@@ -229,13 +217,13 @@ class PedidoController extends Controller
 
     public function pagar(Pedido $pedido): JsonResponse
     {
-        if (!$pedido->ativo) {
+        try {
+            $pedidoPago = $this->pedidoService->marcarPedidoComoPago($pedido);
+        } catch (InvalidArgumentException $e) {
             return response()->json([
-                'message' => 'Não é possível marcar como pago um pedido inativo. Ative o pedido primeiro.'
+                'message' => $e->getMessage()
             ], 422);
         }
-
-        $pedidoPago = $this->pedidoService->marcarPedidoComoPago($pedido);
 
         return response()->json([
             'message' => $pedidoPago ? 'Pedido pago com sucesso!' : 'O pedido já está pago.'
@@ -244,13 +232,13 @@ class PedidoController extends Controller
 
     public function produzir(Pedido $pedido): JsonResponse
     {
-        if (!$pedido->ativo) {
+        try {
+            $pedidoProduzido = $this->pedidoService->marcarPedidoComoProduzido($pedido);
+        } catch (InvalidArgumentException $e) {
             return response()->json([
-                'message' => 'Não é possível marcar como feito um pedido inativo. Ative o pedido primeiro.'
+                'message' => $e->getMessage()
             ], 422);
         }
-
-        $pedidoProduzido = $this->pedidoService->marcarPedidoComoProduzido($pedido);
 
         return response()->json([
             'message' => $pedidoProduzido ? 'Pedido marcado como feito com sucesso!' : 'O pedido já está concluído.'
@@ -259,34 +247,16 @@ class PedidoController extends Controller
 
     public function entregarRetirar(Pedido $pedido): JsonResponse
     {
-        if (!$pedido->ativo) {
+        try {
+            $realizado = $this->pedidoService->marcarEntregaRetiradaComoRealizada($pedido);
+        } catch (InvalidArgumentException $e) {
             return response()->json([
-                'message' => 'Não é possível concluir entrega ou retirada de um pedido inativo. Ative o pedido primeiro.'
+                'message' => $e->getMessage()
             ], 422);
         }
 
-        $pedido->load(['entrega_retirada', 'produtos']);
-
-        if (!$pedido->entrega_retirada) {
-            return response()->json([
-                'message' => 'Este pedido não possui entrega ou retirada vinculada.'
-            ], 422);
-        }
-
+        $pedido->loadMissing('entrega_retirada');
         $isRetirada = $pedido->entrega_retirada instanceof Retirada;
-        $todosItensProduzidos = $pedido->produtos->isNotEmpty()
-            ? $pedido->produtos->every(fn ($produto): bool => (bool) ($produto->pivot->produzido ?? false))
-            : (bool) $pedido->produzido;
-
-        if (!$pedido->produzido || !$todosItensProduzidos) {
-            $acao = $isRetirada ? 'marcar como retirado' : 'marcar como entregue';
-
-            return response()->json([
-                'message' => "Não é possível {$acao}: todos os itens do pedido precisam estar produzidos primeiro."
-            ], 422);
-        }
-
-        $realizado = $this->pedidoService->marcarEntregaRetiradaComoRealizada($pedido);
 
         $mensagem = $realizado
             ? ($isRetirada ? 'Pedido marcado como retirado com sucesso!' : 'Pedido marcado como entregue com sucesso!')

@@ -70,16 +70,16 @@
         <!-- Tabela de Itens à Pronta Entrega -->
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle table-bordered-custom mb-0">
+                <table class="table table-hover align-middle table-bordered-custom vendas-table-fixed pronta-entrega-table-fixed mb-0">
                     <thead>
                     <tr class="text-center">
-                        <th>Tipo de Produto</th>
-                        <th class="text-start">Sabor</th>
-                        <th>Tamanho</th>
-                        <th>Valor Unit.</th>
-                        <th style="width: 100px;">Qtd</th>
-                        <th>Origem</th>
-                        <th style="width: 240px;">Ações</th>
+                        <th style="width: 15%;">Tipo de Produto</th>
+                        <th class="text-start" style="width: 23%;">Sabor</th>
+                        <th style="width: 10%;">Tamanho</th>
+                        <th style="width: 11%;">Valor Unit.</th>
+                        <th style="width: 7%;">Qtd</th>
+                        <th style="width: 13%;">Origem</th>
+                        <th style="width: 21%;">Ações</th>
                     </tr>
                     </thead>
                     <tbody>

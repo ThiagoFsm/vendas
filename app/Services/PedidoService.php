@@ -328,9 +328,9 @@ class PedidoService
     {
         return $produto !== null
             && (bool) $produto->ativo
-            && (bool) ($produto->tipoProduto?->ativo ?? false)
-            && (bool) ($produto->sabor?->ativo ?? false)
-            && (bool) ($produto->tamanho?->ativo ?? false);
+            && (bool) $produto->tipoProduto->ativo
+            && (bool) $produto->sabor->ativo
+            && (bool) $produto->tamanho->ativo;
     }
 
     /**
@@ -609,18 +609,20 @@ class PedidoService
             foreach ($todosProdutoIds as $pid) {
                 $qtdAntigaPE = $oldProntaEntrega[$pid] ?? 0;
                 $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
-
-                if ($qtdNovaPE > $qtdAntigaPE) {
-                    $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
-                } elseif ($qtdAntigaPE > $qtdNovaPE) {
-                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
-                }
-
                 $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
                 $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
 
+                // Devolve primeiro ao estoque (PE reduzido + itens produzidos removidos) antes de consumir novas unidades
+                if ($qtdAntigaPE > $qtdNovaPE) {
+                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
+                }
+
                 if ($qtdAntigaProd > $qtdNovaProd) {
                     $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
+                }
+
+                if ($qtdNovaPE > $qtdAntigaPE) {
+                    $this->prontaEntregaService->consumir($pid, $qtdNovaPE - $qtdAntigaPE);
                 }
             }
 
@@ -781,58 +783,99 @@ class PedidoService
 
     public function marcarPedidoComoPago(Pedido $pedidoAtualizar): bool
     {
-        if ($pedidoAtualizar->pago) {
-            return false;
-        }
+        return DB::transaction(function () use ($pedidoAtualizar): bool {
+            /** @var Pedido $pedido */
+            $pedido = Pedido::query()
+                ->whereKey($pedidoAtualizar->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $pedidoAtualizar->valor_antecipado = round(
-            (float) ($pedidoAtualizar->valor_antecipado ?? 0) + (float) ($pedidoAtualizar->valor_restante ?? 0),
-            2
-        );
-        $pedidoAtualizar->valor_restante = 0.0;
-        $pedidoAtualizar->troco = max(
-            0.0,
-            round((float) $pedidoAtualizar->valor_antecipado - (float) $pedidoAtualizar->valor_total, 2)
-        );
-        $pedidoAtualizar->pago = true;
+            if (!$pedido->ativo) {
+                throw new InvalidArgumentException('Não é possível marcar como pago um pedido inativo. Ative o pedido primeiro.');
+            }
 
-        return $pedidoAtualizar->save();
+            if ($pedido->pago) {
+                return false;
+            }
+
+            $pedido->valor_antecipado = round(
+                (float) ($pedido->valor_antecipado ?? 0) + (float) ($pedido->valor_restante ?? 0),
+                2
+            );
+            $pedido->valor_restante = 0.0;
+            $pedido->troco = max(
+                0.0,
+                round((float) $pedido->valor_antecipado - (float) $pedido->valor_total, 2)
+            );
+            $pedido->pago = true;
+
+            return $pedido->save();
+        });
     }
 
     public function marcarPedidoComoProduzido(Pedido $pedido): bool
     {
-        if ($pedido->produzido) {
-            return false;
-        }
+        return DB::transaction(function () use ($pedido): bool {
+            /** @var Pedido $pedidoTravado */
+            $pedidoTravado = Pedido::query()
+                ->whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $pedido->produzido = true;
-        $salvo = $pedido->save();
+            if (!$pedidoTravado->ativo) {
+                throw new InvalidArgumentException('Não é possível marcar como feito um pedido inativo. Ative o pedido primeiro.');
+            }
 
-        $pedido->load('produtos');
-        if ($pedido->produtos->isNotEmpty()) {
-            $pedido->produtos()->updateExistingPivot($pedido->produtos->pluck('id'), [
-                'produzido' => true,
-            ]);
-        }
+            if ($pedidoTravado->produzido) {
+                return false;
+            }
 
-        return $salvo;
+            PedidoProduto::where('pedido_id', $pedidoTravado->id)
+                ->lockForUpdate()
+                ->update(['produzido' => true]);
+
+            $pedidoTravado->produzido = true;
+
+            return $pedidoTravado->save();
+        });
     }
 
     public function marcarEntregaRetiradaComoRealizada(Pedido $pedido): bool
     {
-        $entregaRetirada = $pedido->entrega_retirada;
+        return DB::transaction(function () use ($pedido): bool {
+            /** @var Pedido $pedidoTravado */
+            $pedidoTravado = Pedido::with(['entrega_retirada', 'produtos'])
+                ->whereKey($pedido->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if (!($entregaRetirada instanceof Entrega || $entregaRetirada instanceof Retirada)) {
-            return false;
-        }
+            if (!$pedidoTravado->ativo) {
+                throw new InvalidArgumentException('Não é possível concluir entrega ou retirada de um pedido inativo. Ative o pedido primeiro.');
+            }
 
-        if ($entregaRetirada->realizada) {
-            return false;
-        }
+            $entregaRetirada = $pedidoTravado->entrega_retirada;
 
-        $entregaRetirada->realizada = true;
+            if (!($entregaRetirada instanceof Entrega || $entregaRetirada instanceof Retirada)) {
+                throw new InvalidArgumentException('Este pedido não possui entrega ou retirada vinculada.');
+            }
 
-        return $entregaRetirada->save();
+            if ($entregaRetirada->realizada) {
+                return false;
+            }
+
+            $todosItensProduzidos = $pedidoTravado->produtos->isNotEmpty()
+                ? $pedidoTravado->produtos->every(fn ($produto): bool => (bool) ($produto->pivot->produzido ?? false))
+                : (bool) $pedidoTravado->produzido;
+
+            if (!$pedidoTravado->produzido || !$todosItensProduzidos) {
+                $acao = $entregaRetirada instanceof Retirada ? 'marcar como retirado' : 'marcar como entregue';
+                throw new InvalidArgumentException("Não é possível {$acao}: todos os itens do pedido precisam estar produzidos primeiro.");
+            }
+
+            $entregaRetirada->realizada = true;
+
+            return $entregaRetirada->save();
+        });
     }
 
     /**
@@ -932,6 +975,7 @@ class PedidoService
                 'numero' => !empty($dados['numero']) ? trim((string) $dados['numero']) : null,
                 'valor_uber' => $valorUber,
                 'entregador_id' => null,
+                'origem' => !empty($dados['origem']) ? trim((string) $dados['origem']) : null,
                 'data' => $data,
                 'periodo' => $periodo,
                 'horas' => $horas,
@@ -941,9 +985,10 @@ class PedidoService
 
         return [
             'entregador_id' => !empty($dados['entregador_id']) ? (int) $dados['entregador_id'] : null,
-            'bairro_id' => null,
-            'rua' => null,
-            'numero' => null,
+            'origem' => !empty($dados['origem']) ? trim((string) $dados['origem']) : null,
+            'bairro_id' => !empty($dados['bairro_id']) ? (int) $dados['bairro_id'] : null,
+            'rua' => !empty($dados['rua']) ? trim((string) $dados['rua']) : null,
+            'numero' => !empty($dados['numero']) ? trim((string) $dados['numero']) : null,
             'valor_uber' => null,
             'data' => $data,
             'periodo' => $periodo,

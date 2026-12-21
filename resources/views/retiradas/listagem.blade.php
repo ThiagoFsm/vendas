@@ -113,17 +113,17 @@
         <!-- Tabela de Retiradas -->
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-hover align-middle table-bordered-custom mb-0">
+                <table class="table table-hover align-middle table-bordered-custom vendas-table-fixed retiradas-table-fixed mb-0">
                     <thead>
                     <tr class="text-center">
-                        <th style="width: 80px;">ID</th>
-                        <th class="text-start">Cliente</th>
-                        <th class="text-start">Local / Bairro</th>
-                        <th>Data / Período / Hora</th>
-                        <th>Valor Pedido</th>
-                        <th>Status Pedido</th>
-                        <th style="width: 155px;">Realizada</th>
-                        <th style="width: 265px;">Ações</th>
+                        <th style="width: 6%;">ID</th>
+                        <th class="text-start" style="width: 17%;">Cliente</th>
+                        <th class="text-start" style="width: 13%;">Local / Bairro</th>
+                        <th style="width: 14%;">Data / Período / Hora</th>
+                        <th style="width: 10%;">Valor Pedido</th>
+                        <th style="width: 10%;">Status Pedido</th>
+                        <th style="width: 11%;">Realizada</th>
+                        <th style="width: 19%;">Ações</th>
                     </tr>
                     </thead>
                     <tbody>

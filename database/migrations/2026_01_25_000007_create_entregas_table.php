@@ -23,6 +23,7 @@ class CreateEntregasTable extends Migration
             $table->time('horas')->nullable();
             $table->decimal('valor_uber', 10, 2)->nullable();
             $table->unsignedBigInteger('entregador_id')->nullable();
+            $table->string('origem')->nullable();
             $table->boolean('realizada')->default(false);
             $table->timestamps();
 

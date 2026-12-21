@@ -1,4 +1,16 @@
 <h5 class="fw-bold mt-4 mb-3" style="color: #495057;">Uber</h5>
+<div class="row g-3 justify-content-center mb-3">
+    <div class="col-lg-4 col-md-6 text-center">
+        <label for="uber_origem" class="form-label small fw-bold text-muted">Saindo de</label>
+        <select id="uber_origem" name="origem" class="form-select select-input border-2"
+                v-model="uber.origem" style="height: 48px; border-radius: 8px" v-select required>
+            <option value="">Selecione</option>
+            <option value="Jacy">Jacy</option>
+            <option value="Tiradentes">Tiradentes</option>
+        </select>
+    </div>
+</div>
+<h6 class="fw-bold mt-2 mb-3 text-muted">Para</h6>
 <div class="row g-3 justify-content-center">
     <div class="col-lg-4 col-md-6 text-center">
         <label for="bairro" class="form-label small fw-bold text-muted">Bairro</label>

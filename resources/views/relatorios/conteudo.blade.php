@@ -40,23 +40,55 @@
                 <!-- ABA 1: Pedidos -->
                 <template v-if="abaAtiva === 'pedidos'">
                     <div class="config-filter-bar justify-content-between">
-                        <div class="position-relative" style="width: 360px; max-width: 100%;">
-                            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
-                            <input
-                                type="text"
-                                class="form-control ps-5 pe-5"
-                                v-model="termoBuscaPedidos"
-                                placeholder="Buscar por cliente, vendedor ou nº pedido..."
-                                style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 44px;"
-                            >
+                        <div class="vendas-filter-group">
+                            <div class="position-relative" style="width: 340px; max-width: 100%; flex-shrink: 0;">
+                                <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                                <input
+                                    type="text"
+                                    class="form-control vendas-input ps-5 pe-5"
+                                    v-model="termoBuscaPedidos"
+                                    placeholder="Buscar por cliente, vendedor ou nº pedido..."
+                                >
+                                <button
+                                    v-if="termoBuscaPedidos"
+                                    type="button"
+                                    class="btn btn-sm btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none me-2"
+                                    @click="termoBuscaPedidos = ''"
+                                    title="Limpar busca"
+                                >
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+
+                            <!-- Filtro Vendedor -->
+                            <div style="width: 240px; max-width: 100%; flex-shrink: 0;">
+                                <select class="form-select vendas-select" v-model="filtroVendedor">
+                                    <option value="">Todos os Vendedores</option>
+                                    <option v-for="vendedor in vendedoresDisponiveis" :key="vendedor.id" :value="vendedor.id">
+                                        @{{ vendedor.nome }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Filtro Pagamento -->
+                            <div style="width: 200px; max-width: 100%; flex-shrink: 0;">
+                                <select class="form-select vendas-select" v-model="filtroPagamento">
+                                    <option value="">Todos Pagamentos</option>
+                                    <option value="pago">Pago</option>
+                                    <option value="pendente">Pendente</option>
+                                </select>
+                            </div>
+
+                            <!-- Botão Limpar -->
                             <button
-                                v-if="termoBuscaPedidos"
+                                v-if="hasFiltrosPedidosAtivos"
                                 type="button"
-                                class="btn btn-sm btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none me-2"
-                                @click="termoBuscaPedidos = ''"
-                                title="Limpar busca"
+                                class="vendas-btn-limpar"
+                                @click="limparFiltrosPedidos"
+                                title="Limpar filtros"
                             >
-                                <i class="bi bi-x-lg"></i>
+                                <i class="bi bi-x-circle"></i>
+                                <span>Limpar</span>
                             </button>
                         </div>
 
@@ -90,7 +122,8 @@
                             </tr>
                             <tr v-else-if="pedidosFiltrados.length === 0">
                                 <td colspan="11" class="text-center py-5 text-muted">
-                                    Nenhum pedido encontrado para "<strong>@{{ termoBuscaPedidos }}</strong>".
+                                    <span v-if="termoBuscaPedidos">Nenhum pedido encontrado para "<strong>@{{ termoBuscaPedidos }}</strong>".</span>
+                                    <span v-else>Nenhum pedido encontrado com os filtros selecionados.</span>
                                 </td>
                             </tr>
                             <tr v-else v-for="pedido in pedidosFiltrados" :key="pedido.id" class="text-center">

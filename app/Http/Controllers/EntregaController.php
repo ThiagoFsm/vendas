@@ -89,19 +89,6 @@ class EntregaController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     *
-     * @return View|JsonResponse
-     */
-    public function create(): View|JsonResponse
-    {
-        return response()->json([
-            'entregadores' => Vendedor::orderBy('nome')->get(),
-            'bairros' => Bairro::orderBy('descricao')->get(),
-        ]);
-    }
-
-    /**
      * Store a newly created resource in storage.
      *
      * @param Request $request
@@ -138,21 +125,6 @@ class EntregaController extends Controller
         ]);
 
         return response()->json($entrega);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param Entrega $entrega
-     * @return JsonResponse
-     */
-    public function edit(Entrega $entrega): JsonResponse
-    {
-        return response()->json($entrega->load([
-            'bairro',
-            'entregador',
-            'pedido.cliente',
-        ]));
     }
 
     /**
@@ -247,7 +219,7 @@ class EntregaController extends Controller
 
     /**
      * Valida e normaliza os dados de entrega aplicando os campos obrigatórios de cada modalidade
-     * (Entrega: entregador_id; Uber: bairro_id, rua, numero; valor_uber opcional).
+     * (origem, bairro_id, rua e numero obrigatórios em ambas; Entrega exige entregador_id; Uber aceita valor_uber opcional).
      *
      * @return array<string, mixed>
      */
@@ -257,10 +229,10 @@ class EntregaController extends Controller
         if ($modalidade === null || $modalidade === '') {
             if ($request->filled('entregador_id')) {
                 $modalidade = 'entrega';
-            } elseif ($request->filled('bairro_id') || $request->filled('rua') || $request->filled('numero') || $request->filled('valor_uber')) {
-                $modalidade = 'uber';
             } elseif ($entregaAtual !== null) {
                 $modalidade = $entregaAtual->entregador_id ? 'entrega' : 'uber';
+            } elseif ($request->filled('valor_uber')) {
+                $modalidade = 'uber';
             }
         }
 
@@ -280,11 +252,12 @@ class EntregaController extends Controller
 
         $dados = $request->validate([
             'modalidade' => 'required|in:entrega,uber',
-            'bairro_id' => 'required_if:modalidade,uber|nullable|integer|exists:bairros,id',
-            'rua' => 'required_if:modalidade,uber|nullable|string|max:255',
-            'numero' => 'required_if:modalidade,uber|nullable|string|max:50',
+            'bairro_id' => 'required|integer|exists:bairros,id',
+            'rua' => 'required|string|max:255',
+            'numero' => 'required|string|max:50',
             'valor_uber' => 'nullable|numeric|min:0|max:999999.99',
             'entregador_id' => 'required_if:modalidade,entrega|nullable|integer|exists:vendedores,id',
+            'origem' => 'required|string|in:Jacy,Tiradentes',
             'data' => 'nullable|date',
             'periodo' => 'nullable|string|in:Manhã,Tarde,Noite',
             'horas' => 'nullable|date_format:H:i',
@@ -293,9 +266,11 @@ class EntregaController extends Controller
             'modalidade.required' => 'Informe a modalidade da entrega (Entrega ou Uber).',
             'modalidade.in' => 'A modalidade informada é inválida.',
             'entregador_id.required_if' => 'Selecione o entregador responsável.',
-            'bairro_id.required_if' => 'Selecione o bairro para a entrega por Uber.',
-            'rua.required_if' => 'Informe a rua para a entrega por Uber.',
-            'numero.required_if' => 'Informe o número para a entrega por Uber.',
+            'origem.required' => 'Selecione o local de saída (Jacy ou Tiradentes).',
+            'origem.in' => 'O local de saída deve ser Jacy ou Tiradentes.',
+            'bairro_id.required' => 'Selecione o bairro da entrega.',
+            'rua.required' => 'Informe a rua da entrega.',
+            'numero.required' => 'Informe o número do endereço da entrega.',
             'valor_uber.numeric' => 'O valor do Uber deve ser numérico.',
             'valor_uber.min' => 'O valor do Uber não pode ser negativo.',
             'valor_uber.max' => 'O valor do Uber não pode ultrapassar R$ 999.999,99.',
@@ -319,9 +294,10 @@ class EntregaController extends Controller
             'horas' => !empty($dados['horas']) ? $dados['horas'] : null,
             'realizada' => $realizadaFinal,
             'entregador_id' => !$ehUber && !empty($dados['entregador_id']) ? (int) $dados['entregador_id'] : null,
-            'bairro_id' => $ehUber && !empty($dados['bairro_id']) ? (int) $dados['bairro_id'] : null,
-            'rua' => $ehUber && !empty($dados['rua']) ? trim((string) $dados['rua']) : null,
-            'numero' => $ehUber && !empty($dados['numero']) ? trim((string) $dados['numero']) : null,
+            'origem' => !empty($dados['origem']) ? trim((string) $dados['origem']) : null,
+            'bairro_id' => !empty($dados['bairro_id']) ? (int) $dados['bairro_id'] : null,
+            'rua' => isset($dados['rua']) && trim((string) $dados['rua']) !== '' ? trim((string) $dados['rua']) : null,
+            'numero' => isset($dados['numero']) && trim((string) $dados['numero']) !== '' ? trim((string) $dados['numero']) : null,
             'valor_uber' => $valorUberFinal,
         ];
     }
@@ -340,7 +316,7 @@ class EntregaController extends Controller
             return null;
         }
 
-        $limpo = trim(str_replace(['R$', ' '], '', $valor));
+        $limpo = trim(str_replace(['R$', ' ', "\xC2\xA0"], '', $valor));
         if ($limpo === '') {
             return null;
         }

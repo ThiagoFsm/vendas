@@ -27,6 +27,10 @@
                 </div>
                 <div class="card-body p-3">
                     <div class="row g-3">
+                        <div class="col-md-6">
+                            <span class="text-muted small d-block">Saindo de:</span>
+                            <span class="fw-bold text-dark">@{{ dadosModal.origem || 'Não informado' }}</span>
+                        </div>
                         <div class="col-md-6" v-if="tipoEntrega(dadosModal) === 'entregador'">
                             <span class="text-muted small d-block">Entregador Responsável:</span>
                             <span class="fw-bold text-dark">@{{ dadosModal.entregador ? dadosModal.entregador.nome : 'Não informado' }}</span>

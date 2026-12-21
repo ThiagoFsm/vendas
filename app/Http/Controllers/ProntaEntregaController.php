@@ -118,9 +118,9 @@ class ProntaEntregaController extends Controller
     {
         return $produto !== null
             && (bool) $produto->ativo
-            && (bool) ($produto->tipoProduto?->ativo ?? false)
-            && (bool) ($produto->sabor?->ativo ?? false)
-            && (bool) ($produto->tamanho?->ativo ?? false);
+            && (bool) $produto->tipoProduto->ativo
+            && (bool) $produto->sabor->ativo
+            && (bool) $produto->tamanho->ativo;
     }
 
     public function destroy(ProntaEntrega $prontaEntrega): JsonResponse

@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
  * @property string|null $horas
  * @property numeric|null $valor_uber
  * @property int|null $entregador_id
+ * @property string|null $origem
  * @property bool $realizada
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
@@ -53,6 +54,7 @@ class Entrega extends Model
         'horas',
         'valor_uber',
         'entregador_id',
+        'origem',
         'realizada',
     ];
 

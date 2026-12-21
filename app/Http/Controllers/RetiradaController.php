@@ -67,18 +67,6 @@ class RetiradaController extends Controller
     }
 
     /**
-     * Show the form for creating a new resource.
-     *
-     * @return View|JsonResponse
-     */
-    public function create(): View|JsonResponse
-    {
-        return response()->json([
-            'bairros' => Bairro::orderBy('descricao')->get(),
-        ]);
-    }
-
-    /**
      * Store a newly created resource in storage.
      *
      * @param Request $request
@@ -136,19 +124,6 @@ class RetiradaController extends Controller
         ]);
 
         return response()->json($retirada);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param Retirada $retirada
-     * @return JsonResponse
-     */
-    public function edit(Retirada $retirada): JsonResponse
-    {
-        return response()->json($retirada->load([
-            'pedido.cliente',
-        ]));
     }
 
     /**

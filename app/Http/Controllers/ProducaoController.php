@@ -29,15 +29,6 @@ class ProducaoController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax() || $request->wantsJson()) {
-            if ($request->filled('sabor_id') && $request->filled('tamanho_id')) {
-                $sabor_id = $request->input('sabor_id');
-                $tamanho_id = $request->input('tamanho_id');
-                $tipo_produto_id = $request->input('tipo_produto_id');
-                $pedidosFiltrados = $this->producaoService->filtarPedidos($sabor_id, $tamanho_id, $tipo_produto_id);
-
-                return response()->json($pedidosFiltrados);
-            }
-
             $itensProducao = $this->producaoService->listarItensProducao();
 
             return response()->json($itensProducao);

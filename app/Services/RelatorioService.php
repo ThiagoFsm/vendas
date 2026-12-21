@@ -16,7 +16,8 @@ class RelatorioService
      *
      * @return array{
      *     pedidos: list<array<string, mixed>>,
-     *     sobremesas: list<array<string, mixed>>
+     *     sobremesas: list<array<string, mixed>>,
+     *     vendedores: list<array{id: int, nome: string}>
      * }
      */
     public function obterDados(): array
@@ -24,6 +25,15 @@ class RelatorioService
         return [
             'pedidos' => $this->relatorioPedidos(),
             'sobremesas' => $this->relatorioSobremesas(),
+            'vendedores' => Vendedor::query()
+                ->orderBy('nome')
+                ->get(['id', 'nome'])
+                ->map(static fn (Vendedor $vendedor): array => [
+                    'id' => (int) $vendedor->id,
+                    'nome' => (string) $vendedor->nome,
+                ])
+                ->values()
+                ->all(),
         ];
     }
 
@@ -67,6 +77,7 @@ class RelatorioService
                 return [
                     'id' => (int) $pedido->id,
                     'cliente' => $cliente instanceof Cliente ? $cliente->nome : null,
+                    'vendedor_id' => $vendedor instanceof Vendedor ? (int) $vendedor->id : null,
                     'vendedor' => $vendedor instanceof Vendedor ? $vendedor->nome : null,
                     'data_entrega_retirada' => $dataEntregaRetirada,
                     'pago' => (bool) $pedido->pago,

@@ -86,8 +86,14 @@
                 <div class="card-body p-3">
                     <!-- Detalhes se for Uber -->
                     <div class="row g-3" v-if="tipoEntregaModal === 'uber'">
-                        <div class="col-12">
-                            <span class="text-muted small d-block">Endereço de Destino:</span>
+                        <div class="col-md-4">
+                            <span class="text-muted small d-block">Saindo de:</span>
+                            <span class="fw-bold text-dark">
+                                @{{ dadosModal.entrega_retirada.origem || 'Não informado' }}
+                            </span>
+                        </div>
+                        <div class="col-md-8">
+                            <span class="text-muted small d-block">Para (Endereço de Destino):</span>
                             <span class="fw-bold text-dark">
                                 @{{ (dadosModal.entrega_retirada.rua || '-') + (dadosModal.entrega_retirada.numero ? ', ' + dadosModal.entrega_retirada.numero : '') + (dadosModal.entrega_retirada.bairro ? ' - ' + dadosModal.entrega_retirada.bairro.descricao : '') }}
                             </span>
@@ -131,24 +137,36 @@
 
                     <!-- Detalhes se for Entrega com Entregador -->
                     <div class="row g-3" v-else-if="tipoEntregaModal === 'entrega'">
-                        <div class="col-md-3">
+                        <div class="col-md-4">
+                            <span class="text-muted small d-block">Saindo de:</span>
+                            <span class="fw-bold text-dark">
+                                @{{ dadosModal.entrega_retirada.origem || 'Não informado' }}
+                            </span>
+                        </div>
+                        <div class="col-md-4">
                             <span class="text-muted small d-block">Entregador(a):</span>
                             <span class="fw-bold text-dark">
                                 @{{ dadosModal.entrega_retirada.entregador ? dadosModal.entrega_retirada.entregador.nome : 'Não informado' }}
                             </span>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <span class="text-muted small d-block">Data:</span>
                             <span class="fw-bold text-dark">@{{ dadosModal.entrega_retirada.data }}</span>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-12" v-if="dadosModal.entrega_retirada.rua || dadosModal.entrega_retirada.bairro">
+                            <span class="text-muted small d-block">Endereço de Destino:</span>
+                            <span class="fw-bold text-dark">
+                                @{{ (dadosModal.entrega_retirada.rua || '-') + (dadosModal.entrega_retirada.numero ? ', ' + dadosModal.entrega_retirada.numero : '') + (dadosModal.entrega_retirada.bairro ? ' - ' + dadosModal.entrega_retirada.bairro.descricao : '') }}
+                            </span>
+                        </div>
+                        <div class="col-md-6">
                             <span class="text-muted small d-block">Período / Hora:</span>
                             <span class="fw-bold text-dark">
                                 @{{ dadosModal.entrega_retirada.periodo || '-' }}
                                 <span v-if="dadosModal.entrega_retirada.horas">(@{{ dadosModal.entrega_retirada.horas.substring(0, 5) }})</span>
                             </span>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-6">
                             <span class="text-muted small d-block">Entrega:</span>
                             <div v-if="dadosModal.entrega_retirada.realizada" class="d-flex align-items-center">
                                 <a class="btn-marcar-feito" title="Entregue">

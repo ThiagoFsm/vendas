@@ -28,6 +28,7 @@ export default {
             listar: false,
             entrega_retirada: '',
             uber: {
+                origem: '',
                 bairro_id: '',
                 rua: '',
                 numero: '',
@@ -37,7 +38,11 @@ export default {
                 valor_uber: '0,00'
             },
             entrega: {
+                origem: '',
                 entregador_id: '',
+                bairro_id: '',
+                rua: '',
+                numero: '',
                 data: '',
                 periodo: '',
                 horas: ''
@@ -236,6 +241,14 @@ export default {
                     if (response.data.cliente) {
                         this.cliente = response.data.cliente;
                     }
+
+                    const tipoPadrao = this.tipoProdutoPadrao();
+                    if (tipoPadrao !== '') {
+                        this.item.tipo_produto_id = tipoPadrao;
+                        this.$nextTick(() => {
+                            $('#item_produto').val(String(tipoPadrao)).trigger('change.select2');
+                        });
+                    }
                 }
             } catch (error) {
                 window.Toast.fire({ icon: 'error', title: 'Erro ao carregar dados do formulário.' });
@@ -317,7 +330,11 @@ export default {
                     } else if (er.entregador_id) {
                         this.entrega_retirada = 'entrega';
                         this.entrega = {
+                            origem: er.origem || '',
                             entregador_id: er.entregador_id || '',
+                            bairro_id: er.bairro_id || '',
+                            rua: er.rua || '',
+                            numero: er.numero || '',
                             data: formatDate(er.data),
                             periodo: er.periodo || '',
                             horas: er.horas ? er.horas.substring(0, 5) : ''
@@ -325,6 +342,7 @@ export default {
                     } else {
                         this.entrega_retirada = 'uber';
                         this.uber = {
+                            origem: er.origem || '',
                             bairro_id: er.bairro_id || '',
                             rua: er.rua || '',
                             numero: er.numero || '',
@@ -498,13 +516,20 @@ export default {
             }
         },
 
+        tipoProdutoPadrao() {
+            return Array.isArray(this.tipoProdutos) && this.tipoProdutos.length === 1
+                ? this.tipoProdutos[0].id
+                : '';
+        },
+
         limparCamposItem() {
-            this.item.tipo_produto_id = '';
+            const tipoPadrao = this.tipoProdutoPadrao();
+            this.item.tipo_produto_id = tipoPadrao;
             this.item.sabor_id = '';
             this.item.tamanho_id = '';
             this.item.quantidade = '';
             this.$nextTick(() => {
-                $('#item_produto').val('').trigger('change.select2');
+                $('#item_produto').val(tipoPadrao !== '' ? String(tipoPadrao) : '').trigger('change.select2');
                 $('#item_sabor').val('').trigger('change.select2');
                 $('#item_tamanho').val('').trigger('change.select2');
             });
@@ -537,10 +562,10 @@ export default {
         resetarDadosEntrega(tipoSelecionado) {
             if (this.isLoading) return;
             if (tipoSelecionado !== 'uber') {
-                this.uber = { bairro_id: '', rua: '', numero: '', data: '', periodo: '', horas: '', valor_uber: '0,00' };
+                this.uber = { origem: '', bairro_id: '', rua: '', numero: '', data: '', periodo: '', horas: '', valor_uber: '0,00' };
             }
             if (tipoSelecionado !== 'entrega') {
-                this.entrega = { entregador_id: '', data: '', periodo: '', horas: '' };
+                this.entrega = { origem: '', entregador_id: '', bairro_id: '', rua: '', numero: '', data: '', periodo: '', horas: '' };
             }
             if (tipoSelecionado !== 'retirada') {
                 this.retirada = { bairro: '', data: '', periodo: '', horas: '' };
@@ -554,6 +579,10 @@ export default {
             }
 
             if (this.entrega_retirada === 'uber') {
+                if (!this.uber.origem) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Selecione de onde o Uber sairá (Jacy ou Tiradentes).' });
+                    return false;
+                }
                 if (!this.uber.bairro_id) {
                     window.Toast?.fire({ icon: 'warning', title: 'Selecione o bairro para o envio por Uber.' });
                     return false;
@@ -576,8 +605,24 @@ export default {
             }
 
             if (this.entrega_retirada === 'entrega') {
+                if (!this.entrega.origem) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Selecione de onde a entrega sairá (Jacy ou Tiradentes).' });
+                    return false;
+                }
                 if (!this.entrega.entregador_id) {
                     window.Toast?.fire({ icon: 'warning', title: 'Selecione o entregador responsável.' });
+                    return false;
+                }
+                if (!this.entrega.bairro_id) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Selecione o bairro da entrega.' });
+                    return false;
+                }
+                if (!this.entrega.rua || !this.entrega.rua.trim()) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Informe a rua da entrega.' });
+                    return false;
+                }
+                if (!this.entrega.numero || !String(this.entrega.numero).trim()) {
+                    window.Toast?.fire({ icon: 'warning', title: 'Informe o número do endereço da entrega.' });
                     return false;
                 }
             }
