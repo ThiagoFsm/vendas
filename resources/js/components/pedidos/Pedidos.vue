@@ -2,7 +2,7 @@
     import { marcarComoFeito } from '../../funcoes/pedidos';
     export default {
         name: "Pedidos",
-        props: ['rota_pedidos', 'rota_criar_cliente', 'rota_store', 'vendedores_lista'],
+        props: ['rota_pedidos', 'rota_exportar_pdf', 'rota_criar_cliente', 'rota_store', 'vendedores_lista'],
         data() {
             return {
                 pedidos: [],
@@ -11,6 +11,7 @@
                 filtroStatus: 'ativo',
                 filtroProducao: '',
                 carregando: false,
+                exportandoPdf: false,
                 modal: false,
                 dadosModal: {}
             }
@@ -186,6 +187,49 @@
 
             criarPedido() {
                 window.location.href = `${this.rota_criar_cliente}`;
+            },
+
+            async exportarPdf() {
+                if (this.exportandoPdf || this.pedidosFiltrados.length === 0) {
+                    return;
+                }
+
+                this.exportandoPdf = true;
+                try {
+                    const endpoint = this.rota_exportar_pdf || '/vendas/pedidos/exportar-pdf';
+                    const response = await axios.get(endpoint, {
+                        params: {
+                            termo: this.termoPesquisa || undefined,
+                            vendedor_id: this.filtroVendedor || undefined,
+                            status: this.filtroStatus || 'ativo',
+                            producao: this.filtroProducao || undefined,
+                        },
+                        responseType: 'blob',
+                    });
+
+                    const disposition = response.headers?.['content-disposition'] || '';
+                    const matchNome = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                    const nomeArquivo = matchNome && matchNome[1]
+                        ? matchNome[1].replace(/['"]/g, '')
+                        : 'pedidos.pdf';
+
+                    const blob = new Blob([response.data], { type: 'application/pdf' });
+                    const url = window.URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.setAttribute('download', nomeArquivo);
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    window.URL.revokeObjectURL(url);
+                } catch (error) {
+                    window.Toast.fire({
+                        icon: 'error',
+                        title: 'Erro ao gerar o PDF de pedidos.'
+                    });
+                } finally {
+                    this.exportandoPdf = false;
+                }
             },
 
             async detalhesPedido(pedido_id) {

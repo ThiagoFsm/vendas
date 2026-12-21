@@ -51,6 +51,85 @@ class PedidoService
     }
 
     /**
+     * Retorna os pedidos completos (produtos, cliente, vendedor, entrega/retirada com bairro e entregador)
+     * aplicando os mesmos filtros ativos da tela de Pedidos para exportação em PDF.
+     *
+     * @param array<string, mixed> $filtros
+     * @return \Illuminate\Support\Collection<int, Pedido>
+     */
+    public function gerenciarDadosExportacaoPdf(array $filtros = []): \Illuminate\Support\Collection
+    {
+        $status = (string) ($filtros['status'] ?? 'ativo');
+        $vendedorId = $filtros['vendedor_id'] ?? null;
+        $producao = (string) ($filtros['producao'] ?? '');
+        $termo = trim((string) ($filtros['termo'] ?? ''));
+
+        $query = Pedido::with([
+            'cliente.vendedor',
+            'entrega_retirada' => static function ($morphTo): void {
+                $morphTo->morphWith([
+                    Entrega::class => ['bairro', 'entregador'],
+                ]);
+            },
+            'produtos.tipoProduto',
+            'produtos.sabor',
+            'produtos.tamanho',
+        ])->orderBy('id');
+
+        if ($status === 'ativo') {
+            $query->where('ativo', true);
+        } elseif ($status === 'inativo') {
+            $query->where('ativo', false);
+        }
+
+        if ($vendedorId !== null && $vendedorId !== '') {
+            $query->whereHas('cliente', static function ($q) use ($vendedorId): void {
+                $q->where('vendedor_id', (int) $vendedorId);
+            });
+        }
+
+        $pedidos = $query->get();
+
+        $normalizar = static function (?string $texto): string {
+            $base = mb_strtolower(trim((string) $texto));
+            $transliterado = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $base);
+
+            return $transliterado !== false ? $transliterado : $base;
+        };
+
+        $termoNormalizado = $termo !== '' ? $normalizar($termo) : '';
+
+        return $pedidos->filter(static function (Pedido $pedido) use ($termoNormalizado, $producao, $normalizar): bool {
+            if ($termoNormalizado !== '') {
+                $clienteRel = $pedido->getRelationValue('cliente');
+                $nomeCliente = $normalizar($clienteRel instanceof Cliente ? $clienteRel->nome : '');
+                if (!str_contains($nomeCliente, $termoNormalizado)) {
+                    return false;
+                }
+            }
+
+            if ($producao === 'feito' && !$pedido->produzido) {
+                return false;
+            }
+
+            if ($producao === 'a_fazer' && $pedido->produzido) {
+                return false;
+            }
+
+            if ($producao === 'pronta_entrega') {
+                $temProntaEntrega = $pedido->produtos->contains(
+                    static fn (Produto $produto): bool => (bool) ($produto->pivot->pronta_entrega ?? false)
+                );
+                if (!$temProntaEntrega) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+    }
+
+    /**
      * @param Pedido $pedido
      * @return Pedido
      */

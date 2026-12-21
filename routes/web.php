@@ -34,6 +34,7 @@ Route::get('/', function () {
 Route::prefix('vendas')->name('vendas.')->group(function () {
     Route::prefix('pedidos')->name('pedidos.')->group(function () {
         Route::get('/', [PedidoController::class, 'index'])->name('index');
+        Route::get('/exportar-pdf', [PedidoController::class, 'exportarPdf'])->name('exportarPdf');
         Route::get('/dependencias', [PedidoController::class, 'dependencias'])->name('dependencias');
         Route::get('/{cliente_id}/dependencias', [PedidoController::class, 'dependencias'])->name('dependencias.cliente');
         Route::get('/create', [PedidoController::class, 'create'])->name('create');
