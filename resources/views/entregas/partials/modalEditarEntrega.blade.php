@@ -198,13 +198,13 @@
                             </div>
                             <div class="col-md-5">
                                 <label for="edit_bairro_id" class="form-label fw-bold small text-muted text-uppercase">
-                                    Bairro <span class="text-danger">*</span>
+                                    Bairro <span v-if="formEditar.modalidade === 'uber'" class="text-danger">*</span>
                                 </label>
                                 <select
                                     id="edit_bairro_id"
                                     class="form-select"
                                     v-model="formEditar.bairro_id"
-                                    required
+                                    :required="formEditar.modalidade === 'uber'"
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                                     <option value="">Selecione o bairro...</option>
@@ -215,7 +215,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label for="edit_rua" class="form-label fw-bold small text-muted text-uppercase">
-                                    Rua / Logradouro <span class="text-danger">*</span>
+                                    Rua / Logradouro <span v-if="formEditar.modalidade === 'uber'" class="text-danger">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -223,13 +223,13 @@
                                     class="form-control"
                                     placeholder="Ex: Rua das Flores"
                                     v-model="formEditar.rua"
-                                    required
+                                    :required="formEditar.modalidade === 'uber'"
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                             </div>
                             <div class="col-md-3">
                                 <label for="edit_numero" class="form-label fw-bold small text-muted text-uppercase">
-                                    Número <span class="text-danger">*</span>
+                                    Número <span v-if="formEditar.modalidade === 'uber'" class="text-danger">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -237,7 +237,7 @@
                                     class="form-control text-center"
                                     placeholder="Nº"
                                     v-model="formEditar.numero"
-                                    required
+                                    :required="formEditar.modalidade === 'uber'"
                                     style="border-radius: 8px; border: 1.5px solid #d1d5db; height: 48px;"
                                 >
                             </div>

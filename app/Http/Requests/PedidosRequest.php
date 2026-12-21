@@ -117,10 +117,10 @@ class PedidosRequest extends FormRequest
             // retirada
             'entrega_retirada.bairro' => 'required_if:tipo_entrega_retirada,retirada|nullable|string|in:Jacy,Tiradentes',
 
-            // endereço (obrigatório para uber e entrega)
-            'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|integer|exists:bairros,id',
-            'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|string|max:255',
-            'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber,entrega|nullable|string|max:50',
+            // endereço (obrigatório para uber; opcional para entrega)
+            'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber|nullable|integer|exists:bairros,id',
+            'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:255',
+            'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:50',
             'entrega_retirada.valor_uber' => 'sometimes|nullable|numeric|min:0|max:999999.99',
 
             // entrega

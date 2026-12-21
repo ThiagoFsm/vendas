@@ -613,18 +613,6 @@ export default {
                     window.Toast?.fire({ icon: 'warning', title: 'Selecione o entregador responsável.' });
                     return false;
                 }
-                if (!this.entrega.bairro_id) {
-                    window.Toast?.fire({ icon: 'warning', title: 'Selecione o bairro da entrega.' });
-                    return false;
-                }
-                if (!this.entrega.rua || !this.entrega.rua.trim()) {
-                    window.Toast?.fire({ icon: 'warning', title: 'Informe a rua da entrega.' });
-                    return false;
-                }
-                if (!this.entrega.numero || !String(this.entrega.numero).trim()) {
-                    window.Toast?.fire({ icon: 'warning', title: 'Informe o número do endereço da entrega.' });
-                    return false;
-                }
             }
 
             return true;

@@ -359,11 +359,14 @@ export default {
                 return;
             }
 
-            if (!this.formEditar.bairro_id || !this.formEditar.rua || !this.formEditar.numero) {
+            if (
+                this.formEditar.modalidade === 'uber' &&
+                (!this.formEditar.bairro_id || !this.formEditar.rua || !String(this.formEditar.rua).trim() || !this.formEditar.numero || !String(this.formEditar.numero).trim())
+            ) {
                 if (window.Toast) {
                     window.Toast.fire({
                         icon: 'warning',
-                        title: 'Preencha bairro, rua e número para a entrega.'
+                        title: 'Preencha bairro, rua e número para o envio por Uber.'
                     });
                 }
                 return;

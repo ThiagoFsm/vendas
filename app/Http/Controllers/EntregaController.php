@@ -219,7 +219,8 @@ class EntregaController extends Controller
 
     /**
      * Valida e normaliza os dados de entrega aplicando os campos obrigatórios de cada modalidade
-     * (origem, bairro_id, rua e numero obrigatórios em ambas; Entrega exige entregador_id; Uber aceita valor_uber opcional).
+     * (origem obrigatória em ambas; Uber exige bairro_id, rua e numero e aceita valor_uber opcional;
+     * Entrega exige entregador_id e aceita bairro_id, rua e numero opcionais).
      *
      * @return array<string, mixed>
      */
@@ -252,9 +253,9 @@ class EntregaController extends Controller
 
         $dados = $request->validate([
             'modalidade' => 'required|in:entrega,uber',
-            'bairro_id' => 'required|integer|exists:bairros,id',
-            'rua' => 'required|string|max:255',
-            'numero' => 'required|string|max:50',
+            'bairro_id' => 'required_if:modalidade,uber|nullable|integer|exists:bairros,id',
+            'rua' => 'required_if:modalidade,uber|nullable|string|max:255',
+            'numero' => 'required_if:modalidade,uber|nullable|string|max:50',
             'valor_uber' => 'nullable|numeric|min:0|max:999999.99',
             'entregador_id' => 'required_if:modalidade,entrega|nullable|integer|exists:vendedores,id',
             'origem' => 'required|string|in:Jacy,Tiradentes',
@@ -268,9 +269,9 @@ class EntregaController extends Controller
             'entregador_id.required_if' => 'Selecione o entregador responsável.',
             'origem.required' => 'Selecione o local de saída (Jacy ou Tiradentes).',
             'origem.in' => 'O local de saída deve ser Jacy ou Tiradentes.',
-            'bairro_id.required' => 'Selecione o bairro da entrega.',
-            'rua.required' => 'Informe a rua da entrega.',
-            'numero.required' => 'Informe o número do endereço da entrega.',
+            'bairro_id.required_if' => 'Selecione o bairro da entrega.',
+            'rua.required_if' => 'Informe a rua da entrega.',
+            'numero.required_if' => 'Informe o número do endereço da entrega.',
             'valor_uber.numeric' => 'O valor do Uber deve ser numérico.',
             'valor_uber.min' => 'O valor do Uber não pode ser negativo.',
             'valor_uber.max' => 'O valor do Uber não pode ultrapassar R$ 999.999,99.',

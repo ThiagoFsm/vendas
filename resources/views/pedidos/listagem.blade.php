@@ -88,8 +88,8 @@
                         <th style="width: 5%;">Qtd</th>
                         <th style="width: 9%;">Valor Total</th>
                         <th style="width: 13%;">Pagamento</th>
-                        <th style="width: 7%;">Produção</th>
-                        <th style="width: 8%;">Entrega/Retirada</th>
+                        <th style="width: 8%;">Produção</th>
+                        <th style="width: 12%;">Entrega/Retirada</th>
                         <th style="width: 23%;">Ações</th>
                     </tr>
                     </thead>

@@ -24,7 +24,7 @@
     <div class="col-lg-5 col-md-6 text-center">
         <label for="entrega_bairro" class="form-label small fw-bold text-muted">Bairro</label>
         <select id="entrega_bairro" name="bairro" class="form-select select-input border-2"
-                v-model="entrega.bairro_id" style="height: 48px; border-radius: 8px" v-select required>
+                v-model="entrega.bairro_id" style="height: 48px; border-radius: 8px" v-select>
             <option value="">Selecione</option>
             <option v-for="bairro in bairros" :key="bairro.id" :value="bairro.id">
                 @{{ bairro.descricao }}
@@ -34,12 +34,12 @@
     <div class="col-lg-5 col-md-6 text-center">
         <label for="entrega_rua" class="form-label small fw-bold text-muted">Rua</label>
         <input type="text" id="entrega_rua" name="rua" class="form-control border-2"
-               v-model="entrega.rua" style="height: 48px; border-radius: 8px;" placeholder="Rua" autocomplete="on" required>
+               v-model="entrega.rua" style="height: 48px; border-radius: 8px;" placeholder="Rua" autocomplete="on">
     </div>
     <div class="col-lg-2 col-md-12 text-center">
         <label for="entrega_numero" class="form-label small fw-bold text-muted">N°</label>
         <input type="text" id="entrega_numero" name="numero" class="form-control border-2 text-center"
-               v-model="entrega.numero" style="height: 48px; border-radius: 8px;" placeholder="Número" autocomplete="on" required>
+               v-model="entrega.numero" style="height: 48px; border-radius: 8px;" placeholder="Número" autocomplete="on">
     </div>
 </div>
 <div class="row g-3 justify-content-center">
