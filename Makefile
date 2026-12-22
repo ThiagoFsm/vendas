@@ -1,4 +1,4 @@
-.PHONY: up down restart bash test test-parallel stan rector rector-dry pint pint-test qa check dev build npm-install
+.PHONY: up down restart bash backup test test-parallel stan rector rector-dry pint pint-test qa check dev build npm-install
 
 # ==========================
 # Frontend & Vite (Hot Reload)
@@ -28,6 +28,9 @@ restart:
 
 bash:
 	docker compose exec app bash
+
+backup:
+	./backup_banco.sh
 
 # ==========================
 # Testes
