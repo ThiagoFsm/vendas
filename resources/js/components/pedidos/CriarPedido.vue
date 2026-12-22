@@ -69,6 +69,17 @@ export default {
     },
 
     computed: {
+        nomeCliente: {
+            get() {
+                return this.cliente ? (this.cliente.nome || '') : '';
+            },
+            set(valor) {
+                if (this.cliente) {
+                    this.$set(this.cliente, 'nome', valor);
+                }
+            }
+        },
+
         saboresFiltrados() {
             if (!this.item.tipo_produto_id) {
                 return [];
@@ -587,14 +598,6 @@ export default {
                     window.Toast?.fire({ icon: 'warning', title: 'Selecione o bairro para o envio por Uber.' });
                     return false;
                 }
-                if (!this.uber.rua || !this.uber.rua.trim()) {
-                    window.Toast?.fire({ icon: 'warning', title: 'Informe a rua para o envio por Uber.' });
-                    return false;
-                }
-                if (!this.uber.numero || !String(this.uber.numero).trim()) {
-                    window.Toast?.fire({ icon: 'warning', title: 'Informe o número do endereço para o envio por Uber.' });
-                    return false;
-                }
             }
 
             if (this.entrega_retirada === 'retirada') {
@@ -693,6 +696,11 @@ export default {
 
             if (!temClienteValido) {
                 window.Toast?.fire({ icon: 'warning', title: 'Cliente não identificado. Cadastre um cliente antes de salvar o pedido.' });
+                return;
+            }
+
+            if (this.isEditing && (!this.cliente?.nome || !this.cliente.nome.trim())) {
+                window.Toast?.fire({ icon: 'warning', title: 'Informe o nome do cliente.' });
                 return;
             }
 

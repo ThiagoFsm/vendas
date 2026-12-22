@@ -25,12 +25,12 @@
     <div class="col-lg-4 col-md-6 text-center">
         <label for="rua" class="form-label small fw-bold text-muted">Rua</label>
         <input type="text" id="rua" name="rua" class="form-control border-2"
-               v-model="uber.rua" style="height: 48px; border-radius: 8px;" placeholder="Rua" autocomplete="on" required>
+               v-model="uber.rua" style="height: 48px; border-radius: 8px;" placeholder="Rua" autocomplete="on">
     </div>
     <div class="col-lg-2 col-md-6 text-center">
         <label for="numero" class="form-label small fw-bold text-muted">N°</label>
         <input type="text" id="numero" name="numero" class="form-control border-2 text-center"
-               v-model="uber.numero" style="height: 48px; border-radius: 8px;" placeholder="Número" autocomplete="on" required>
+               v-model="uber.numero" style="height: 48px; border-radius: 8px;" placeholder="Número" autocomplete="on">
     </div>
     <div class="col-lg-2 col-md-6 text-center">
         <label for="valor_uber" class="form-label small fw-bold text-muted">Valor R$</label>

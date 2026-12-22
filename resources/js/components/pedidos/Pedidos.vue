@@ -60,15 +60,7 @@
             },
 
             tipoEntregaModal() {
-                const er = this.dadosModal?.entrega_retirada;
-                const tipoModel = this.dadosModal?.entrega_retirada_type || '';
-                if (!er) return null;
-                if (tipoModel.includes('Retirada')) return 'retirada';
-                if (er.entregador_id) return 'entrega';
-                if (tipoModel.includes('Entrega') || er.rua || er.bairro_id || er.valor_uber !== null && er.valor_uber !== undefined) {
-                    return 'uber';
-                }
-                return 'retirada';
+                return this.tipoEntregaRetirada(this.dadosModal);
             },
 
             pedidosFiltrados() {
@@ -122,6 +114,26 @@
         },
 
         methods: {
+            tipoEntregaRetirada(pedido) {
+                const er = pedido?.entrega_retirada;
+                const tipoModel = pedido?.entrega_retirada_type || '';
+                if (!er) return null;
+                if (tipoModel.includes('Retirada')) return 'retirada';
+                if (er.entregador_id) return 'entrega';
+                if (tipoModel.includes('Entrega') || er.rua || er.bairro_id || (er.valor_uber !== null && er.valor_uber !== undefined)) {
+                    return 'uber';
+                }
+                return 'retirada';
+            },
+
+            labelEntregaRetirada(pedido) {
+                const tipo = this.tipoEntregaRetirada(pedido);
+                if (tipo === 'retirada') return 'À retirar';
+                if (tipo === 'uber') return 'Uber';
+                if (tipo === 'entrega') return 'À entregar';
+                return '-';
+            },
+
             temProntaEntrega(pedido) {
                 return Array.isArray(pedido?.produtos) && pedido.produtos.some(p => Boolean(p.pivot && p.pivot.pronta_entrega));
             },

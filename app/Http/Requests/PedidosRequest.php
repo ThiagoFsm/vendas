@@ -92,7 +92,9 @@ class PedidosRequest extends FormRequest
 
             'cliente' => 'required_without:pedidoId|array',
             'cliente.id' => 'sometimes|nullable|integer|exists:clientes,id',
-            'cliente.nome' => 'required_without_all:pedidoId,cliente.id|nullable|string|max:255',
+            'cliente.nome' => $this->filled('pedidoId')
+                ? 'sometimes|required|string|max:255'
+                : 'required_without_all:pedidoId,cliente.id|nullable|string|max:255',
             'cliente.vendedor_id' => 'required_without_all:pedidoId,cliente.id|nullable|integer|exists:vendedores,id',
 
             'pedido' => 'required|array|min:1',
@@ -117,10 +119,10 @@ class PedidosRequest extends FormRequest
             // retirada
             'entrega_retirada.bairro' => 'required_if:tipo_entrega_retirada,retirada|nullable|string|in:Jacy,Tiradentes',
 
-            // endereço (obrigatório para uber; opcional para entrega)
+            // endereço (bairro obrigatório para uber; rua, número e valor_uber opcionais)
             'entrega_retirada.bairro_id' => 'required_if:tipo_entrega_retirada,uber|nullable|integer|exists:bairros,id',
-            'entrega_retirada.rua' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:255',
-            'entrega_retirada.numero' => 'required_if:tipo_entrega_retirada,uber|nullable|string|max:50',
+            'entrega_retirada.rua' => 'sometimes|nullable|string|max:255',
+            'entrega_retirada.numero' => 'sometimes|nullable|string|max:50',
             'entrega_retirada.valor_uber' => 'sometimes|nullable|numeric|min:0|max:999999.99',
 
             // entrega
@@ -141,7 +143,9 @@ class PedidosRequest extends FormRequest
 
             'cliente.required_without' => 'É obrigatório informar um cliente para o pedido.',
             'cliente.id.exists' => 'O cliente informado não foi encontrado.',
+            'cliente.nome.required' => 'O nome do cliente é obrigatório.',
             'cliente.nome.required_without_all' => 'O nome do cliente é obrigatório.',
+            'cliente.nome.max' => 'O nome do cliente não pode ultrapassar 255 caracteres.',
             'cliente.vendedor_id.required_without_all' => 'O vendedor associado ao cliente é obrigatório.',
             'cliente.vendedor_id.exists' => 'O vendedor associado ao cliente não foi encontrado.',
 

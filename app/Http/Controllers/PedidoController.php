@@ -399,7 +399,8 @@ class PedidoController extends Controller
                     $pedidoPreparado,
                     $dadosEntregaRetirada,
                     $tipoEntregaRetirada,
-                    $produtos
+                    $produtos,
+                    is_array($dados['cliente'] ?? null) ? $dados['cliente'] : null
                 );
             } else {
                 $dadosCliente = $dados['cliente'] ?? session('cliente_pendente_pedido');

@@ -173,7 +173,7 @@
                                 </div>
                                 <div v-else-if="pedido.entrega_retirada" class="d-flex align-items-center justify-content-center">
                                     <h6 class="m-0">
-                                        @{{ pedido.entrega_retirada_type && pedido.entrega_retirada_type.includes('Retirada') ? 'À retirar' : 'À entregar' }}
+                                        @{{ labelEntregaRetirada(pedido) }}
                                     </h6>
                                 </div>
                                 <span v-else class="text-muted">-</span>

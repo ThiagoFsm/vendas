@@ -539,6 +539,7 @@ class PedidoService
      * @param array<string, mixed>|null $dadosEntregaRetirada
      * @param string|null $tipoEntregaRetirada
      * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
+     * @param array<string, mixed>|null $dadosCliente
      * @return Pedido
      * @throws Throwable
      */
@@ -547,11 +548,12 @@ class PedidoService
         array $pedidoPreparado,
         ?array $dadosEntregaRetirada,
         ?string $tipoEntregaRetirada,
-        array $produtos
+        array $produtos,
+        ?array $dadosCliente = null
     ): Pedido {
-        return DB::transaction(function () use ($pedidoId, $pedidoPreparado, $dadosEntregaRetirada, $tipoEntregaRetirada, $produtos) {
+        return DB::transaction(function () use ($pedidoId, $pedidoPreparado, $dadosEntregaRetirada, $tipoEntregaRetirada, $produtos, $dadosCliente) {
             /** @var Pedido $pedido */
-            $pedido = Pedido::with('entrega_retirada')
+            $pedido = Pedido::with(['entrega_retirada', 'cliente'])
                 ->whereKey($pedidoId)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -569,8 +571,21 @@ class PedidoService
                 throw new InvalidArgumentException("Não é possível editar um pedido que já foi {$acao}.");
             }
 
-            // Não permite alterar o cliente do pedido na edição
+            // Não permite trocar o cliente vinculado do pedido na edição, apenas atualizar seu nome
             unset($pedidoPreparado['cliente_id']);
+
+            if (is_array($dadosCliente) && array_key_exists('nome', $dadosCliente)) {
+                $novoNomeCliente = trim((string) $dadosCliente['nome']);
+                if ($novoNomeCliente === '') {
+                    throw new InvalidArgumentException('O nome do cliente é obrigatório.');
+                }
+
+                $cliente = $pedido->getRelationValue('cliente');
+                if ($cliente instanceof Cliente && $cliente->nome !== $novoNomeCliente) {
+                    $cliente->nome = $novoNomeCliente;
+                    $cliente->save();
+                }
+            }
 
             $itensAtuais = PedidoProduto::where('pedido_id', $pedido->id)
                 ->lockForUpdate()

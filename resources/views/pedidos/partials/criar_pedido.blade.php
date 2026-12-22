@@ -27,9 +27,13 @@
                 <div class="row g-4">
                     <div class="col-md-6 text-center">
                         <h5 class="fw-bold mb-2" style="color: #495057;">Cliente</h5>
-                        <input type="text" id="cliente_id" name="cliente_id" class="form-control border-2 bg-light mt-1"
-                               :value="cliente ? cliente.nome : ''"
-                               style="height: 48px; border-radius: 8px;" readonly>
+                        <input type="text" id="cliente_id" name="cliente_id" class="form-control border-2 mt-1"
+                               :class="{ 'bg-light': !isEditing }"
+                               v-model="nomeCliente"
+                               :readonly="!isEditing"
+                               :required="isEditing"
+                               maxlength="255"
+                               style="height: 48px; border-radius: 8px;">
                     </div>
 
                     <div class="col-md-6 text-center">
