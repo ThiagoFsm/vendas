@@ -194,5 +194,7 @@
             </form>
         </div>
     </div>
+
+    @include('pedidos.partials.modalEditarPrecoItem')
 </div>
 

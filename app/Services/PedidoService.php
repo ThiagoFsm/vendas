@@ -229,7 +229,7 @@ class PedidoService
 
     /**
      * @param array<string, mixed>|null $dados
-     * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}>|null $produtosPreparados
+     * @param array<int, array{pivot_id: int|null, origem_pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}>|null $produtosPreparados
      * @return array<string, mixed>|null
      */
     public function prepararPedidoSalvar($dados, ?array $produtosPreparados = null): ?array
@@ -317,7 +317,7 @@ class PedidoService
      * @param array<string, mixed> $pedidoPreparado
      * @param array<string, mixed>|null $dadosEntregaRetirada
      * @param string|null $tipoEntregaRetirada
-     * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
+     * @param array<int, array{pivot_id: int|null, origem_pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
      * @param array<string, mixed>|null $dadosCliente
      * @return Pedido
      * @throws Throwable
@@ -414,18 +414,21 @@ class PedidoService
 
     /**
      * Prepara os itens do pedido resolvendo o valor_unitario autoritativo no backend:
-     * - Itens existentes na edição (pivot_id válido daquele pedido e mesmo produto) preservam seu valor_unitario histórico.
-     * - Itens novos (ou quantidades extras) exigem produto, tipo, sabor e tamanho ativos e recebem o valor vigente do catálogo.
+     * - Na criação: sempre utiliza o valor vigente do catálogo e exige produto, tipo, sabor e tamanho ativos.
+     * - Na edição: permite sobrescrever o valor_unitario (> 0) apenas para aquele item/pedido (incluindo divisão
+     *   de unidades de um mesmo item via origem_pivot_id sem perder o status de produção nem exigir reativação do catálogo).
      *
      * @param array<int, array<string, mixed>>|null $dadosPedido
      * @param int|string|null $pedidoId
-     * @return array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}>
+     * @return array<int, array{pivot_id: int|null, origem_pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}>
      */
     public function prepararProdutosSalvar($dadosPedido, $pedidoId = null): array
     {
         if (is_null($dadosPedido) || empty($dadosPedido)) {
             return [];
         }
+
+        $emEdicao = !is_null($pedidoId);
 
         $produtoIds = array_values(array_unique(array_filter(
             array_map(static fn (array $item): int => (int) ($item['produto_id'] ?? 0), $dadosPedido),
@@ -439,20 +442,31 @@ class PedidoService
                 ->get()
                 ->keyBy('id');
 
-        $pivotsExistentes = !is_null($pedidoId)
+        $pivotsExistentes = $emEdicao
             ? PedidoProduto::where('pedido_id', $pedidoId)->get()->keyBy('id')
             : collect();
 
         $pivotsUsados = [];
+        $qtdAlocadaPorPivot = [];
         $itens = [];
+
         foreach ($dadosPedido as $produto) {
             $produtoId = (int) $produto['produto_id'];
             $quantidade = (int) $produto['quantidade'];
             $pivotId = !empty($produto['pivot_id']) ? (int) $produto['pivot_id'] : null;
+            $origemPivotId = $emEdicao && !empty($produto['origem_pivot_id']) ? (int) $produto['origem_pivot_id'] : null;
             $ehProntaEntrega = !empty($produto['pronta_entrega']);
             /** @var Produto|null $produtoCatalogo */
             $produtoCatalogo = $produtosCatalogo->get($produtoId);
             $valorCatalogo = round((float) ($produtoCatalogo->valor_produto ?? 0.0), 2);
+
+            $valorInformado = null;
+            if ($emEdicao && array_key_exists('valor_unitario', $produto) && $produto['valor_unitario'] !== null && $produto['valor_unitario'] !== '') {
+                $valorInformado = round((float) $produto['valor_unitario'], 2);
+                if ($valorInformado <= 0.0) {
+                    throw new InvalidArgumentException('O valor unitário do item deve ser maior que zero.');
+                }
+            }
 
             $pivotExistente = ($pivotId !== null && !isset($pivotsUsados[$pivotId]))
                 ? $pivotsExistentes->get($pivotId)
@@ -462,13 +476,16 @@ class PedidoService
                 $pivotsUsados[$pivotId] = true;
                 $qtdExistente = (int) $pivotExistente->quantidade;
                 $valorHistorico = round((float) $pivotExistente->valor_unitario, 2);
+                $valorUnitarioLinha = $valorInformado ?? $valorHistorico;
 
                 if ($quantidade <= $qtdExistente) {
+                    $qtdAlocadaPorPivot[$pivotId] = ($qtdAlocadaPorPivot[$pivotId] ?? 0) + $quantidade;
                     $itens[] = [
                         'pivot_id' => $pivotId,
+                        'origem_pivot_id' => null,
                         'produto_id' => $produtoId,
                         'quantidade' => $quantidade,
-                        'valor_unitario' => $valorHistorico,
+                        'valor_unitario' => $valorUnitarioLinha,
                         'produzido' => null,
                         'pronta_entrega' => $ehProntaEntrega,
                     ];
@@ -479,54 +496,103 @@ class PedidoService
                         );
                     }
 
+                    $qtdAlocadaPorPivot[$pivotId] = ($qtdAlocadaPorPivot[$pivotId] ?? 0) + $qtdExistente;
                     $qtdExtra = $quantidade - $qtdExistente;
-                    $mesmoPreco = abs($valorCatalogo - $valorHistorico) < 0.001;
+                    $valorExtra = $valorInformado ?? $valorCatalogo;
+                    $mesmoPreco = abs($valorExtra - $valorUnitarioLinha) < 0.001;
                     $mesmaModalidadePE = $ehProntaEntrega === (bool) $pivotExistente->pronta_entrega;
                     $podeUnificar = $mesmoPreco && $mesmaModalidadePE && ($ehProntaEntrega || !(bool) $pivotExistente->produzido);
 
                     if ($podeUnificar) {
                         $itens[] = [
                             'pivot_id' => $pivotId,
+                            'origem_pivot_id' => null,
                             'produto_id' => $produtoId,
                             'quantidade' => $quantidade,
-                            'valor_unitario' => $valorHistorico,
+                            'valor_unitario' => $valorUnitarioLinha,
                             'produzido' => null,
                             'pronta_entrega' => $ehProntaEntrega,
                         ];
                     } else {
                         $itens[] = [
                             'pivot_id' => $pivotId,
+                            'origem_pivot_id' => null,
                             'produto_id' => $produtoId,
                             'quantidade' => $qtdExistente,
-                            'valor_unitario' => $valorHistorico,
+                            'valor_unitario' => $valorUnitarioLinha,
                             'produzido' => null,
                             'pronta_entrega' => $ehProntaEntrega,
                         ];
                         $itens[] = [
                             'pivot_id' => null,
+                            'origem_pivot_id' => null,
                             'produto_id' => $produtoId,
                             'quantidade' => $qtdExtra,
-                            'valor_unitario' => $valorCatalogo,
+                            'valor_unitario' => $valorExtra,
                             'produzido' => null,
                             'pronta_entrega' => $ehProntaEntrega,
                         ];
                     }
                 }
             } else {
-                if (!$this->produtoTotalmenteAtivo($produtoCatalogo)) {
-                    throw new InvalidArgumentException(
-                        'Não é possível adicionar um produto inativo (ou com tipo, sabor ou tamanho inativos) ao pedido.'
-                    );
-                }
+                /** @var PedidoProduto|null $origemPivot */
+                $origemPivot = $origemPivotId !== null ? $pivotsExistentes->get($origemPivotId) : null;
+                $origemValida = $origemPivot instanceof PedidoProduto
+                    && (int) $origemPivot->produto_id === $produtoId;
 
-                $itens[] = [
-                    'pivot_id' => null,
-                    'produto_id' => $produtoId,
-                    'quantidade' => $quantidade,
-                    'valor_unitario' => $valorCatalogo,
-                    'produzido' => null,
-                    'pronta_entrega' => $ehProntaEntrega,
-                ];
+                if ($origemValida) {
+                    $jaAlocado = $qtdAlocadaPorPivot[$origemPivotId] ?? 0;
+                    $restanteOrigem = max(0, (int) $origemPivot->quantidade - $jaAlocado);
+                    $qtdDaOrigem = min($quantidade, $restanteOrigem);
+                    $qtdExcedente = $quantidade - $qtdDaOrigem;
+
+                    if ($qtdDaOrigem > 0) {
+                        $qtdAlocadaPorPivot[$origemPivotId] = $jaAlocado + $qtdDaOrigem;
+                        $itens[] = [
+                            'pivot_id' => null,
+                            'origem_pivot_id' => $origemPivotId,
+                            'produto_id' => $produtoId,
+                            'quantidade' => $qtdDaOrigem,
+                            'valor_unitario' => $valorInformado ?? round((float) $origemPivot->valor_unitario, 2),
+                            'produzido' => null,
+                            'pronta_entrega' => $ehProntaEntrega,
+                        ];
+                    }
+
+                    if ($qtdExcedente > 0) {
+                        if (!$this->produtoTotalmenteAtivo($produtoCatalogo)) {
+                            throw new InvalidArgumentException(
+                                'Não é possível adicionar novas unidades de um produto inativo (ou com tipo, sabor ou tamanho inativos).'
+                            );
+                        }
+
+                        $itens[] = [
+                            'pivot_id' => null,
+                            'origem_pivot_id' => null,
+                            'produto_id' => $produtoId,
+                            'quantidade' => $qtdExcedente,
+                            'valor_unitario' => $valorInformado ?? $valorCatalogo,
+                            'produzido' => null,
+                            'pronta_entrega' => $ehProntaEntrega,
+                        ];
+                    }
+                } else {
+                    if (!$this->produtoTotalmenteAtivo($produtoCatalogo)) {
+                        throw new InvalidArgumentException(
+                            'Não é possível adicionar um produto inativo (ou com tipo, sabor ou tamanho inativos) ao pedido.'
+                        );
+                    }
+
+                    $itens[] = [
+                        'pivot_id' => null,
+                        'origem_pivot_id' => null,
+                        'produto_id' => $produtoId,
+                        'quantidade' => $quantidade,
+                        'valor_unitario' => $emEdicao && $valorInformado !== null ? $valorInformado : $valorCatalogo,
+                        'produzido' => null,
+                        'pronta_entrega' => $ehProntaEntrega,
+                    ];
+                }
             }
         }
 
@@ -538,7 +604,7 @@ class PedidoService
      * @param array<string, mixed> $pedidoPreparado
      * @param array<string, mixed>|null $dadosEntregaRetirada
      * @param string|null $tipoEntregaRetirada
-     * @param array<int, array{pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
+     * @param array<int, array{pivot_id: int|null, origem_pivot_id: int|null, produto_id: int, quantidade: int, valor_unitario: float, produzido: bool|null, pronta_entrega: bool}> $produtos
      * @param array<string, mixed>|null $dadosCliente
      * @return Pedido
      * @throws Throwable
@@ -676,9 +742,26 @@ class PedidoService
                         }
                     }
                 } else {
-                    $produzidoNovo = $ehProntaEntrega;
-                    if ($ehProntaEntrega) {
-                        $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
+                    $origemPivotId = $item['origem_pivot_id'] ?? null;
+                    /** @var PedidoProduto|null $origemAtual */
+                    $origemAtual = $origemPivotId !== null ? $itensAtuais->get($origemPivotId) : null;
+
+                    if ($origemAtual instanceof PedidoProduto && (int) $origemAtual->produto_id === $pid) {
+                        if ($ehProntaEntrega) {
+                            $produzidoNovo = true;
+                            $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
+                        } else {
+                            $jaProduzidoOrigem = (bool) $origemAtual->produzido && !(bool) $origemAtual->pronta_entrega;
+                            $produzidoNovo = $jaProduzidoOrigem;
+                            if ($jaProduzidoOrigem) {
+                                $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtd;
+                            }
+                        }
+                    } else {
+                        $produzidoNovo = $ehProntaEntrega;
+                        if ($ehProntaEntrega) {
+                            $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
+                        }
                     }
 
                     $novosItens[] = [

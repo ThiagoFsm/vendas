@@ -18,7 +18,7 @@
                     <th style="font-size: 1.2875rem;">Sabor</th>
                     <th style="width: 150px; font-size: 1.2875rem;">Tamanho</th>
                     <th style="width: 190px; font-size: 1.2875rem;">Valor</th>
-                    <th style="width: 95px; font-size: 1.2875rem;">Ação</th>
+                    <th :style="{ width: isEditing ? '130px' : '95px', fontSize: '1.2875rem' }">Ação</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -61,13 +61,23 @@
                         </div>
                     </td>
                     <td>
-                        <button type="button"
-                                @click.prevent="excluirItem(index)"
-                                class="btn btn-sm btn-outline-danger border-0 p-1 px-2"
-                                title="Remover item"
-                                style="border-radius: 6px;">
-                            <i class="bi bi-trash3" style="font-size: 1.3375rem;"></i>
-                        </button>
+                        <div class="d-flex align-items-center justify-content-center gap-1">
+                            <button v-if="isEditing"
+                                    type="button"
+                                    @click.prevent="abrirModalEditarPreco(index)"
+                                    class="btn btn-sm btn-outline-primary border-0 p-1 px-2"
+                                    title="Editar valor unitário"
+                                    style="border-radius: 6px;">
+                                <i class="bi bi-pencil-square" style="font-size: 1.3375rem;"></i>
+                            </button>
+                            <button type="button"
+                                    @click.prevent="excluirItem(index)"
+                                    class="btn btn-sm btn-outline-danger border-0 p-1 px-2"
+                                    title="Remover item"
+                                    style="border-radius: 6px;">
+                                <i class="bi bi-trash3" style="font-size: 1.3375rem;"></i>
+                            </button>
+                        </div>
                     </td>
                 </tr>
                 </tbody>

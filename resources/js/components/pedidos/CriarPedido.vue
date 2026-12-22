@@ -55,7 +55,10 @@ export default {
             },
             valor_antecipado: '0,00',
             valor_total_itens: 0.00,
-            valor_total_pedido: 0.00
+            valor_total_pedido: 0.00,
+            modalEditarPreco: false,
+            indiceItemEditandoPreco: null,
+            unidadesEditandoPreco: []
         }
     },
 
@@ -78,6 +81,21 @@ export default {
                     this.$set(this.cliente, 'nome', valor);
                 }
             }
+        },
+
+        itemEditandoPreco() {
+            if (this.indiceItemEditandoPreco === null || this.indiceItemEditandoPreco === undefined) {
+                return null;
+            }
+            return this.itens_pedido[this.indiceItemEditandoPreco] || null;
+        },
+
+        subtotalModalEditarPreco() {
+            return Number(
+                this.unidadesEditandoPreco
+                    .reduce((acc, u) => acc + this.parseMoeda(u.valor), 0)
+                    .toFixed(2)
+            );
         },
 
         saboresFiltrados() {
@@ -301,6 +319,7 @@ export default {
 
                         return {
                             pivot_id: p.pivot && p.pivot.id ? Number(p.pivot.id) : null,
+                            origem_pivot_id: null,
                             produto_id: p.id,
                             produto: p.tipo_produto ? p.tipo_produto.descricao : (p.descricao || ''),
                             sabor: p.sabor ? p.sabor.descricao : '',
@@ -411,6 +430,7 @@ export default {
 
             this.itens_pedido.push({
                 pivot_id: null,
+                origem_pivot_id: null,
                 produto_id: produtoEncontrado.id,
                 produto: produtoEncontrado.tipo_produto ? produtoEncontrado.tipo_produto.descricao : '',
                 sabor: produtoEncontrado.sabor ? produtoEncontrado.sabor.descricao : '',
@@ -507,6 +527,95 @@ export default {
 
             this.listar = true;
             this.limparCamposItem();
+        },
+
+        recalcularTotalItens() {
+            this.valor_total_itens = Number(
+                this.itens_pedido
+                    .reduce((acc, item) => acc + (Number(item.valor) || 0), 0)
+                    .toFixed(2)
+            );
+        },
+
+        abrirModalEditarPreco(index) {
+            if (!this.isEditing) return;
+            const item = this.itens_pedido[index];
+            if (!item) return;
+
+            const qtd = Math.max(1, Number(item.quantidade) || 1);
+            const valorUnitarioAtual = Number(item.valor_unitario) || (Number(item.valor) / qtd) || 0;
+            const valorFormatado = this.formatarMoeda(valorUnitarioAtual);
+
+            this.indiceItemEditandoPreco = index;
+            this.unidadesEditandoPreco = Array.from({ length: qtd }, () => ({
+                valor: valorFormatado
+            }));
+            this.modalEditarPreco = true;
+        },
+
+        fecharModalEditarPreco() {
+            this.modalEditarPreco = false;
+            this.indiceItemEditandoPreco = null;
+            this.unidadesEditandoPreco = [];
+        },
+
+        confirmarEdicaoPreco() {
+            const index = this.indiceItemEditandoPreco;
+            const item = index !== null ? this.itens_pedido[index] : null;
+            if (!item) {
+                this.fecharModalEditarPreco();
+                return;
+            }
+
+            const valoresParseados = [];
+            for (let i = 0; i < this.unidadesEditandoPreco.length; i++) {
+                const valorNum = Number(this.parseMoeda(this.unidadesEditandoPreco[i].valor).toFixed(2));
+                if (!valorNum || valorNum <= 0) {
+                    const label = this.unidadesEditandoPreco.length === 1
+                        ? 'O valor unitário'
+                        : `O valor da Unidade ${i + 1}`;
+                    window.Toast?.fire({
+                        icon: 'warning',
+                        title: `${label} deve ser maior que zero.`
+                    });
+                    return;
+                }
+                valoresParseados.push(valorNum);
+            }
+
+            // Agrupa unidades que ficaram com o mesmo valor mantendo a ordem de aparição
+            const grupos = [];
+            valoresParseados.forEach((valorUnitario) => {
+                const existente = grupos.find(g => Math.abs(g.valor_unitario - valorUnitario) < 0.001);
+                if (existente) {
+                    existente.quantidade += 1;
+                } else {
+                    grupos.push({ valor_unitario: valorUnitario, quantidade: 1 });
+                }
+            });
+
+            const pivotPrincipal = item.pivot_id ? Number(item.pivot_id) : null;
+            const origemCompartilhada = pivotPrincipal || (item.origem_pivot_id ? Number(item.origem_pivot_id) : null);
+
+            const novasLinhas = grupos.map((grupo, idxGrupo) => ({
+                ...item,
+                pivot_id: idxGrupo === 0 ? pivotPrincipal : null,
+                origem_pivot_id: idxGrupo === 0 ? (pivotPrincipal ? null : origemCompartilhada) : origemCompartilhada,
+                quantidade: grupo.quantidade,
+                valor_unitario: grupo.valor_unitario,
+                valor: Number((grupo.quantidade * grupo.valor_unitario).toFixed(2))
+            }));
+
+            this.itens_pedido.splice(index, 1, ...novasLinhas);
+            this.recalcularTotalItens();
+            this.fecharModalEditarPreco();
+
+            window.Toast?.fire({
+                icon: 'success',
+                title: novasLinhas.length > 1
+                    ? 'Valores atualizados e unidades separadas por preço.'
+                    : 'Valor unitário atualizado.'
+            });
         },
 
         excluirItem(index) {

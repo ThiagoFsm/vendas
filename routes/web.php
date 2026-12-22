@@ -110,6 +110,7 @@ Route::prefix('vendas')->name('vendas.')->group(function () {
 
     Route::prefix('relatorios')->name('relatorios.')->group(function () {
         Route::get('/', [RelatorioController::class, 'index'])->name('index');
+        Route::get('/exportar-pdf', [RelatorioController::class, 'exportarPdf'])->name('exportarPdf');
     });
 
     Route::prefix('configuracoes')->name('configuracoes.')->group(function () {

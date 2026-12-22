@@ -1,7 +1,7 @@
 <script>
 export default {
     name: 'Relatorios',
-    props: ['rota_relatorios'],
+    props: ['rota_relatorios', 'rota_exportar_pdf'],
     data() {
         return {
             abas: [
@@ -13,11 +13,12 @@ export default {
                 {
                     id: 'sobremesas',
                     titulo: 'Sobremesas',
-                    descricao: 'Total de sobremesas vendidas em pedidos ativos, ordenadas pela maior quantidade'
+                    descricao: 'Total de sobremesas vendidas em pedidos ativos, agrupadas por sabor em ordem alfabética'
                 }
             ],
             abaAtiva: 'pedidos',
             carregando: false,
+            exportandoPdf: false,
             termoBuscaPedidos: '',
             filtroVendedor: '',
             filtroPagamento: '',
@@ -132,6 +133,12 @@ export default {
             return this.sobremesasFiltradas.reduce((acc, item) => {
                 return acc + (Number(item.quantidade) || 0);
             }, 0);
+        },
+
+        registrosAbaAtualVazios() {
+            return this.abaAtiva === 'sobremesas'
+                ? this.sobremesasFiltradas.length === 0
+                : this.pedidosFiltrados.length === 0;
         }
     },
 
@@ -152,6 +159,56 @@ export default {
             this.termoBuscaPedidos = '';
             this.filtroVendedor = '';
             this.filtroPagamento = '';
+        },
+
+        async exportarPdf() {
+            if (this.exportandoPdf || this.carregando || this.registrosAbaAtualVazios) {
+                return;
+            }
+
+            this.exportandoPdf = true;
+            try {
+                const endpoint = this.rota_exportar_pdf || '/vendas/relatorios/exportar-pdf';
+                const params = this.abaAtiva === 'sobremesas'
+                    ? {
+                        aba: 'sobremesas',
+                        termo: this.termoBuscaSobremesas || undefined,
+                    }
+                    : {
+                        aba: 'pedidos',
+                        termo: this.termoBuscaPedidos || undefined,
+                        vendedor_id: this.filtroVendedor || undefined,
+                        pagamento: this.filtroPagamento || undefined,
+                    };
+
+                const response = await axios.get(endpoint, {
+                    params,
+                    responseType: 'blob',
+                });
+
+                const disposition = response.headers?.['content-disposition'] || '';
+                const matchNome = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/i);
+                const nomeArquivo = matchNome && matchNome[1]
+                    ? matchNome[1].replace(/['"]/g, '')
+                    : `relatorio-${this.abaAtiva}.pdf`;
+
+                const blob = new Blob([response.data], { type: 'application/pdf' });
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.setAttribute('download', nomeArquivo);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (error) {
+                window.Toast?.fire({
+                    icon: 'error',
+                    title: 'Erro ao gerar o PDF do relatório.'
+                });
+            } finally {
+                this.exportandoPdf = false;
+            }
         },
 
         async carregarDados() {

@@ -231,4 +231,18 @@
             </template>
         </div>
     </div>
+
+    <div class="d-flex justify-content-end mt-3">
+        <button
+            type="button"
+            class="btn-fechar"
+            :disabled="exportandoPdf || carregando || registrosAbaAtualVazios"
+            @click.prevent="exportarPdf"
+            title="Exportar o relatório exibido em PDF"
+        >
+            <span v-if="exportandoPdf" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <i v-else class="bi bi-file-earmark-pdf"></i>
+            <span>@{{ exportandoPdf ? 'Gerando PDF...' : 'Exportar PDF' }}</span>
+        </button>
+    </div>
 </div>

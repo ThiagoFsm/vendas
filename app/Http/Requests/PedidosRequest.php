@@ -50,6 +50,29 @@ class PedidosRequest extends FormRequest
             }
         }
 
+        $itensPedido = $this->input('pedido');
+        if (is_array($itensPedido)) {
+            $itensNormalizados = [];
+            foreach ($itensPedido as $indice => $item) {
+                if (is_array($item) && array_key_exists('valor_unitario', $item)) {
+                    $valorBruto = $item['valor_unitario'];
+                    if ($valorBruto === null || (is_string($valorBruto) && trim($valorBruto) === '')) {
+                        $item['valor_unitario'] = null;
+                    } else {
+                        $valorNormalizado = $this->normalizarValorMonetario($valorBruto);
+                        if ($valorNormalizado !== null) {
+                            $item['valor_unitario'] = $valorNormalizado;
+                        }
+                    }
+                }
+                $itensNormalizados[$indice] = $item;
+            }
+
+            $this->merge([
+                'pedido' => $itensNormalizados,
+            ]);
+        }
+
         $entregaRetirada = $this->input('entrega_retirada');
         if (is_array($entregaRetirada)) {
             foreach (['data', 'periodo', 'horas', 'bairro', 'bairro_id', 'rua', 'numero', 'entregador_id', 'origem'] as $campo) {
@@ -99,13 +122,16 @@ class PedidosRequest extends FormRequest
 
             'pedido' => 'required|array|min:1',
             'pedido.*.pivot_id' => 'sometimes|nullable|integer',
+            'pedido.*.origem_pivot_id' => 'sometimes|nullable|integer',
             'pedido.*.produto_id' => 'required|integer|exists:produtos,id',
             'pedido.*.produto' => 'sometimes|nullable|string',
             'pedido.*.sabor' => 'sometimes|nullable|string',
             'pedido.*.tamanho' => 'sometimes|nullable|string',
             'pedido.*.quantidade' => 'required|integer|min:1|max:99999',
             'pedido.*.valor' => 'sometimes|numeric|min:0',
-            'pedido.*.valor_unitario' => 'sometimes|nullable|numeric|min:0',
+            'pedido.*.valor_unitario' => $this->filled('pedidoId')
+                ? 'sometimes|nullable|numeric|gt:0|max:999999.99'
+                : 'sometimes|nullable|numeric|min:0',
             'pedido.*.produzido' => 'sometimes|boolean',
             'pedido.*.pronta_entrega' => 'sometimes|boolean',
 
@@ -156,6 +182,9 @@ class PedidosRequest extends FormRequest
             'pedido.*.quantidade.required' => 'A quantidade do item é obrigatória.',
             'pedido.*.quantidade.integer' => 'A quantidade deve ser um número inteiro.',
             'pedido.*.quantidade.min' => 'A quantidade informada deve ser pelo menos 1.',
+            'pedido.*.valor_unitario.numeric' => 'O valor unitário do item deve ser numérico.',
+            'pedido.*.valor_unitario.gt' => 'O valor unitário do item deve ser maior que zero.',
+            'pedido.*.valor_unitario.max' => 'O valor unitário do item não pode ultrapassar R$ 999.999,99.',
 
             'tipo_entrega_retirada.required' => 'Selecione a modalidade de entrega ou retirada (Uber, Retirada ou Entrega).',
             'tipo_entrega_retirada.in' => 'A modalidade de entrega ou retirada selecionada é inválida.',

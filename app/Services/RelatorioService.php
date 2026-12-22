@@ -96,7 +96,7 @@ class RelatorioService
 
     /**
      * Agrupa os itens de pedidos ativos por tipo de produto, sabor e tamanho,
-     * ordenados pela maior quantidade vendida.
+     * agrupados por sabor em ordem alfabética.
      *
      * @return list<array<string, mixed>>
      */
@@ -117,9 +117,8 @@ class RelatorioService
                 'tamanhos.descricao as tamanho',
                 DB::raw('SUM(pedido_produto.quantidade) as quantidade'),
             ])
-            ->orderByDesc('quantidade')
-            ->orderBy('tipo_produtos.descricao')
             ->orderBy('sabores.descricao')
+            ->orderBy('tipo_produtos.descricao')
             ->orderBy('tamanhos.descricao')
             ->get()
             ->map(static fn (object $row): array => [
@@ -131,5 +130,79 @@ class RelatorioService
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * Filtra o relatório de pedidos aplicando os mesmos filtros ativos na tela de Relatórios.
+     *
+     * @param array<string, mixed> $filtros
+     * @return list<array<string, mixed>>
+     */
+    public function relatorioPedidosFiltrados(array $filtros = []): array
+    {
+        $termo = $this->normalizarTexto((string) ($filtros['termo'] ?? ''));
+        $termoNumero = str_replace('#', '', $termo);
+        $vendedorId = $filtros['vendedor_id'] ?? null;
+        $pagamento = (string) ($filtros['pagamento'] ?? '');
+
+        return array_values(array_filter(
+            $this->relatorioPedidos(),
+            function (array $pedido) use ($termo, $termoNumero, $vendedorId, $pagamento): bool {
+                if ($vendedorId !== null && $vendedorId !== '' && (string) ($pedido['vendedor_id'] ?? '') !== (string) $vendedorId) {
+                    return false;
+                }
+
+                if ($pagamento === 'pago' && empty($pedido['pago'])) {
+                    return false;
+                }
+
+                if ($pagamento === 'pendente' && !empty($pedido['pago'])) {
+                    return false;
+                }
+
+                if ($termo !== '') {
+                    $numero = (string) ($pedido['id'] ?? '');
+                    $cliente = $this->normalizarTexto((string) ($pedido['cliente'] ?? ''));
+                    $vendedor = $this->normalizarTexto((string) ($pedido['vendedor'] ?? ''));
+
+                    $match = ($termoNumero !== '' && str_contains($numero, $termoNumero))
+                        || str_contains($cliente, $termo)
+                        || str_contains($vendedor, $termo);
+
+                    if (!$match) {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        ));
+    }
+
+    /**
+     * Filtra o relatório de sobremesas aplicando o mesmo filtro de sabor ativo na tela de Relatórios.
+     *
+     * @param array<string, mixed> $filtros
+     * @return list<array<string, mixed>>
+     */
+    public function relatorioSobremesasFiltradas(array $filtros = []): array
+    {
+        $termo = $this->normalizarTexto((string) ($filtros['termo'] ?? ''));
+        if ($termo === '') {
+            return $this->relatorioSobremesas();
+        }
+
+        return array_values(array_filter(
+            $this->relatorioSobremesas(),
+            fn (array $item): bool => str_contains($this->normalizarTexto((string) ($item['sabor'] ?? '')), $termo)
+        ));
+    }
+
+    private function normalizarTexto(string $texto): string
+    {
+        $base = mb_strtolower(trim($texto));
+        $transliterado = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $base);
+
+        return $transliterado !== false ? $transliterado : $base;
     }
 }
