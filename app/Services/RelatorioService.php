@@ -180,7 +180,8 @@ class RelatorioService
     }
 
     /**
-     * Filtra o relatório de sobremesas aplicando o mesmo filtro de sabor ativo na tela de Relatórios.
+     * Filtra o relatório de sobremesas aplicando os mesmos filtros ativos na tela de Relatórios
+     * (busca por texto, sabor e tamanho).
      *
      * @param array<string, mixed> $filtros
      * @return list<array<string, mixed>>
@@ -188,13 +189,30 @@ class RelatorioService
     public function relatorioSobremesasFiltradas(array $filtros = []): array
     {
         $termo = $this->normalizarTexto((string) ($filtros['termo'] ?? ''));
-        if ($termo === '') {
+        $sabor = trim((string) ($filtros['sabor'] ?? ''));
+        $tamanho = trim((string) ($filtros['tamanho'] ?? ''));
+
+        if ($termo === '' && $sabor === '' && $tamanho === '') {
             return $this->relatorioSobremesas();
         }
 
         return array_values(array_filter(
             $this->relatorioSobremesas(),
-            fn (array $item): bool => str_contains($this->normalizarTexto((string) ($item['sabor'] ?? '')), $termo)
+            function (array $item) use ($termo, $sabor, $tamanho): bool {
+                if ($sabor !== '' && trim((string) ($item['sabor'] ?? '')) !== $sabor) {
+                    return false;
+                }
+
+                if ($tamanho !== '' && trim((string) ($item['tamanho'] ?? '')) !== $tamanho) {
+                    return false;
+                }
+
+                if ($termo !== '' && !str_contains($this->normalizarTexto((string) ($item['sabor'] ?? '')), $termo)) {
+                    return false;
+                }
+
+                return true;
+            }
         ));
     }
 

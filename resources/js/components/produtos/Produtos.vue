@@ -30,7 +30,9 @@ export default {
                 tipo_produto_id: '',
                 sabor_id: '',
                 tamanho_id: '',
+                todos_tamanhos: false,
                 valor_produto: '',
+                valores_por_tamanho: {},
                 ativo: true
             },
 
@@ -71,6 +73,10 @@ export default {
         tamanhosDisponiveis() {
             const lista = Array.isArray(this.dependencias.tamanhos) ? this.dependencias.tamanhos : [];
             return lista.filter(item => item.ativo !== false || (this.editando && Number(item.id) === Number(this.form.tamanho_id)));
+        },
+
+        tamanhosPendentesCadastro() {
+            return this.tamanhosDisponiveis.filter(tam => !this.tamanhoJaCadastrado(tam.id));
         },
 
         produtosFiltrados() {
@@ -115,7 +121,34 @@ export default {
         }
     },
 
+    watch: {
+        'form.todos_tamanhos'(habilitado) {
+            if (habilitado) {
+                this.form.tamanho_id = '';
+                const mapa = {};
+                this.tamanhosDisponiveis.forEach(tam => {
+                    const existente = this.form.valores_por_tamanho?.[tam.id];
+                    mapa[tam.id] = existente !== undefined && existente !== ''
+                        ? existente
+                        : (this.form.valor_produto || '');
+                });
+                this.$set(this.form, 'valores_por_tamanho', mapa);
+            }
+        }
+    },
+
     methods: {
+        tamanhoJaCadastrado(tamanhoId) {
+            if (!this.form.tipo_produto_id || !this.form.sabor_id) {
+                return false;
+            }
+            return this.produtos.some(p =>
+                Number(p.tipo_produto_id) === Number(this.form.tipo_produto_id) &&
+                Number(p.sabor_id) === Number(this.form.sabor_id) &&
+                Number(p.tamanho_id) === Number(tamanhoId)
+            );
+        },
+
         formatarValor(valor) {
             const num = parseFloat(valor) || 0;
             return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -168,7 +201,9 @@ export default {
                 tipo_produto_id: '',
                 sabor_id: '',
                 tamanho_id: '',
+                todos_tamanhos: false,
                 valor_produto: '',
+                valores_por_tamanho: {},
                 ativo: true
             };
             this.modal = true;
@@ -183,7 +218,9 @@ export default {
                 tipo_produto_id: produto.tipo_produto_id,
                 sabor_id: produto.sabor_id,
                 tamanho_id: produto.tamanho_id,
+                todos_tamanhos: false,
                 valor_produto: this.formatarValor(produto.valor_produto),
+                valores_por_tamanho: {},
                 ativo: Boolean(produto.ativo)
             };
             this.modal = true;
@@ -292,6 +329,71 @@ export default {
 
         async salvarProduto(ativarDependencias = false) {
             const forcarAtivacao = ativarDependencias === true;
+            const cadastrandoTodosTamanhos = !this.editando && Boolean(this.form.todos_tamanhos);
+
+            if (cadastrandoTodosTamanhos) {
+                if (!this.form.tipo_produto_id || !this.form.sabor_id) {
+                    window.Toast.fire({
+                        icon: 'warning',
+                        title: 'Selecione o tipo de produto e o sabor.'
+                    });
+                    return;
+                }
+
+                if (this.tamanhosPendentesCadastro.length === 0) {
+                    window.Toast.fire({
+                        icon: 'warning',
+                        title: 'Todos os tamanhos ativos já estão cadastrados para este tipo e sabor.'
+                    });
+                    return;
+                }
+
+                const valoresEnviar = {};
+                for (const tam of this.tamanhosPendentesCadastro) {
+                    const valor = this.form.valores_por_tamanho?.[tam.id];
+                    if (valor === '' || valor === null || valor === undefined) {
+                        window.Toast.fire({
+                            icon: 'warning',
+                            title: `Informe o valor para o tamanho ${tam.descricao}.`
+                        });
+                        return;
+                    }
+                    valoresEnviar[tam.id] = valor;
+                }
+
+                this.salvando = true;
+                try {
+                    const endpoint = this.rota_store || '/vendas/produtos/store';
+                    const response = await axios.post(endpoint, {
+                        tipo_produto_id: this.form.tipo_produto_id,
+                        sabor_id: this.form.sabor_id,
+                        todos_tamanhos: true,
+                        valores_por_tamanho: valoresEnviar,
+                        ativo: this.form.ativo
+                    });
+
+                    window.Toast.fire({
+                        icon: 'success',
+                        title: response.data?.message || 'Produtos cadastrados com sucesso!'
+                    });
+
+                    this.fecharModal();
+                    await this.buscarProdutos();
+                } catch (error) {
+                    const erros = error.response?.data?.errors;
+                    const primeiroErro = erros ? Object.values(erros).flat()[0] : null;
+                    const msg = primeiroErro || error.response?.data?.message || 'Erro ao cadastrar produtos.';
+                    window.Toast.fire({
+                        icon: 'error',
+                        title: msg
+                    });
+                } finally {
+                    this.salvando = false;
+                }
+
+                return;
+            }
+
             const valorVazio = this.form.valor_produto === '' || this.form.valor_produto === null || this.form.valor_produto === undefined;
             if (!this.form.tipo_produto_id || !this.form.sabor_id || !this.form.tamanho_id || valorVazio) {
                 window.Toast.fire({

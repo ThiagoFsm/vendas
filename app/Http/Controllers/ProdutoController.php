@@ -55,14 +55,21 @@ class ProdutoController extends Controller
     /**
      * @param ProdutoRequest $request
      * @return JsonResponse
+     *
+     * @throws Throwable
      */
     public function store(ProdutoRequest $request): JsonResponse
     {
         $dados = $request->validated();
-        unset($dados['ativar_dependencias']);
+        $todosTamanhos = (bool) ($dados['todos_tamanhos'] ?? false);
+        unset($dados['ativar_dependencias'], $dados['todos_tamanhos']);
 
         if (!isset($dados['ativo'])) {
             $dados['ativo'] = true;
+        }
+
+        if ($todosTamanhos) {
+            return $this->storeTodosTamanhos($dados);
         }
 
         $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
@@ -88,6 +95,113 @@ class ProdutoController extends Controller
         return response()->json([
             'message' => 'Produto cadastrado com sucesso!',
             'produto' => $produto,
+        ], 201);
+    }
+
+    /**
+     * Cadastra o produto para todos os tamanhos ativos ainda não existentes para o tipo e sabor informados.
+     *
+     * @param array<string, mixed> $dados
+     * @return JsonResponse
+     *
+     * @throws Throwable
+     */
+    private function storeTodosTamanhos(array $dados): JsonResponse
+    {
+        $tipoProdutoId = (int) $dados['tipo_produto_id'];
+        $saborId = (int) $dados['sabor_id'];
+        $ativo = (bool) ($dados['ativo'] ?? true);
+        /** @var array<int|string, float|int|string> $valoresPorTamanho */
+        $valoresPorTamanho = is_array($dados['valores_por_tamanho'] ?? null)
+            ? $dados['valores_por_tamanho']
+            : [];
+
+        $tamanhosAtivos = Tamanho::where('ativo', true)->orderBy('id')->get();
+        if ($tamanhosAtivos->isEmpty()) {
+            return response()->json([
+                'message' => 'Não há tamanhos ativos cadastrados para criar os produtos.',
+            ], 422);
+        }
+
+        /** @var Tamanho $primeiroTamanho */
+        $primeiroTamanho = $tamanhosAtivos->first();
+        $dependenciasInativas = $this->catalogoDependenciaService->listarDependenciasInativasPorIds(
+            $tipoProdutoId,
+            $saborId,
+            (int) $primeiroTamanho->id
+        );
+
+        if ($dependenciasInativas !== []) {
+            $lista = implode(', ', array_map(
+                static fn (array $dep): string => "{$dep['rotulo']} ({$dep['descricao']})",
+                $dependenciasInativas
+            ));
+
+            return response()->json([
+                'message' => "Não é possível cadastrar os produtos porque existem dependências inativas: {$lista}.",
+            ], 422);
+        }
+
+        $tamanhosExistentesIds = Produto::query()
+            ->where('tipo_produto_id', $tipoProdutoId)
+            ->where('sabor_id', $saborId)
+            ->pluck('tamanho_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        $tamanhosParaCriar = $tamanhosAtivos->filter(
+            static fn (Tamanho $tamanho): bool => !in_array((int) $tamanho->id, $tamanhosExistentesIds, true)
+        )->values();
+
+        if ($tamanhosParaCriar->isEmpty()) {
+            return response()->json([
+                'message' => 'Já existem produtos cadastrados para todos os tamanhos ativos com este tipo e sabor.',
+            ], 422);
+        }
+
+        foreach ($tamanhosParaCriar as $tamanho) {
+            if (!array_key_exists($tamanho->id, $valoresPorTamanho) && !array_key_exists((string) $tamanho->id, $valoresPorTamanho)) {
+                return response()->json([
+                    'message' => "Informe o valor para o tamanho {$tamanho->descricao}.",
+                ], 422);
+            }
+        }
+
+        $produtosCriados = DB::transaction(function () use ($tamanhosParaCriar, $tipoProdutoId, $saborId, $ativo, $valoresPorTamanho): array {
+            $criados = [];
+            foreach ($tamanhosParaCriar as $tamanho) {
+                $valor = $valoresPorTamanho[$tamanho->id] ?? $valoresPorTamanho[(string) $tamanho->id];
+                $produto = Produto::create([
+                    'tipo_produto_id' => $tipoProdutoId,
+                    'sabor_id' => $saborId,
+                    'tamanho_id' => (int) $tamanho->id,
+                    'valor_produto' => round((float) $valor, 2),
+                    'ativo' => $ativo,
+                ]);
+                $produto->load(['tipoProduto', 'sabor', 'tamanho']);
+                $criados[] = $produto;
+            }
+
+            return $criados;
+        });
+
+        $tamanhosIgnorados = $tamanhosAtivos
+            ->filter(static fn (Tamanho $tamanho): bool => in_array((int) $tamanho->id, $tamanhosExistentesIds, true))
+            ->pluck('descricao')
+            ->all();
+
+        $qtdCriados = count($produtosCriados);
+        $mensagem = $qtdCriados === 1
+            ? '1 produto cadastrado com sucesso!'
+            : "{$qtdCriados} produtos cadastrados com sucesso!";
+
+        if ($tamanhosIgnorados !== []) {
+            $mensagem .= ' (Tamanhos já cadastrados ignorados: ' . implode(', ', $tamanhosIgnorados) . ').';
+        }
+
+        return response()->json([
+            'message' => $mensagem,
+            'produtos' => $produtosCriados,
         ], 201);
     }
 

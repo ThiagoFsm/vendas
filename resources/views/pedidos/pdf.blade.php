@@ -365,25 +365,19 @@
     <!-- Resumo Rápido -->
     <table class="kpi-table">
         <tr>
-            <td style="width: 18%;">
+            <td style="width: 20%;">
                 <div class="kpi-box">
                     <span class="kpi-label">Pedidos</span>
                     <span class="kpi-value">{{ $resumo['total_pedidos'] }}</span>
                 </div>
             </td>
-            <td style="width: 16%;">
+            <td style="width: 20%;">
                 <div class="kpi-box">
                     <span class="kpi-label">Unidades</span>
                     <span class="kpi-value">{{ $resumo['total_qtd'] }}</span>
                 </div>
             </td>
-            <td style="width: 24%;">
-                <div class="kpi-box">
-                    <span class="kpi-label">Valor Total</span>
-                    <span class="kpi-value kpi-value-success">R$ {{ number_format($resumo['total_valor'], 2, ',', '.') }}</span>
-                </div>
-            </td>
-            <td style="width: 22%;">
+            <td style="width: 32%;">
                 <div class="kpi-box">
                     <span class="kpi-label">Produção</span>
                     <span class="kpi-value" style="font-size: 8.5px;">
@@ -391,7 +385,7 @@
                     </span>
                 </div>
             </td>
-            <td style="width: 20%;">
+            <td style="width: 28%;">
                 <div class="kpi-box">
                     <span class="kpi-label">Envios</span>
                     <span class="kpi-value" style="font-size: 8.5px;">
@@ -511,13 +505,6 @@
                 <td>
                     <strong>Total:</strong> {{ $resumo['total_pedidos'] }} {{ $resumo['total_pedidos'] === 1 ? 'pedido' : 'pedidos' }}
                     &bull; {{ $resumo['total_qtd'] }} {{ $resumo['total_qtd'] === 1 ? 'unidade' : 'unidades' }}
-                </td>
-                <td style="text-align: center;">
-                    Pago: <strong>R$ {{ number_format($resumo['total_pago'], 2, ',', '.') }}</strong>
-                    &bull; Restante: <strong>R$ {{ number_format($resumo['total_restante'], 2, ',', '.') }}</strong>
-                </td>
-                <td style="text-align: right;">
-                    Valor Total: <strong style="font-size: 10px;">R$ {{ number_format($resumo['total_valor'], 2, ',', '.') }}</strong>
                 </td>
             </tr>
         </table>

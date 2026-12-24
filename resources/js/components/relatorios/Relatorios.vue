@@ -23,6 +23,8 @@ export default {
             filtroVendedor: '',
             filtroPagamento: '',
             termoBuscaSobremesas: '',
+            filtroSabor: '',
+            filtroTamanho: '',
             pedidos: [],
             vendedores: [],
             sobremesas: []
@@ -118,14 +120,51 @@ export default {
             });
         },
 
+        saboresDisponiveis() {
+            const set = new Set();
+            if (Array.isArray(this.sobremesas)) {
+                this.sobremesas.forEach(item => {
+                    if (item && item.sabor && String(item.sabor).trim() !== '') {
+                        set.add(String(item.sabor).trim());
+                    }
+                });
+            }
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        },
+
+        tamanhosDisponiveis() {
+            const set = new Set();
+            if (Array.isArray(this.sobremesas)) {
+                this.sobremesas.forEach(item => {
+                    if (item && item.tamanho && String(item.tamanho).trim() !== '') {
+                        set.add(String(item.tamanho).trim());
+                    }
+                });
+            }
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        },
+
+        hasFiltrosSobremesasAtivos() {
+            return Boolean(this.termoBuscaSobremesas || this.filtroSabor || this.filtroTamanho);
+        },
+
         sobremesasFiltradas() {
             const termo = this.normalizarTexto(this.termoBuscaSobremesas);
-            if (!termo) {
-                return this.sobremesas;
-            }
 
             return this.sobremesas.filter(item => {
-                return this.normalizarTexto(item.sabor).includes(termo);
+                if (this.filtroSabor && String(item.sabor || '').trim() !== this.filtroSabor) {
+                    return false;
+                }
+
+                if (this.filtroTamanho && String(item.tamanho || '').trim() !== this.filtroTamanho) {
+                    return false;
+                }
+
+                if (termo && !this.normalizarTexto(item.sabor).includes(termo)) {
+                    return false;
+                }
+
+                return true;
             });
         },
 
@@ -161,6 +200,12 @@ export default {
             this.filtroPagamento = '';
         },
 
+        limparFiltrosSobremesas() {
+            this.termoBuscaSobremesas = '';
+            this.filtroSabor = '';
+            this.filtroTamanho = '';
+        },
+
         async exportarPdf() {
             if (this.exportandoPdf || this.carregando || this.registrosAbaAtualVazios) {
                 return;
@@ -173,6 +218,8 @@ export default {
                     ? {
                         aba: 'sobremesas',
                         termo: this.termoBuscaSobremesas || undefined,
+                        sabor: this.filtroSabor || undefined,
+                        tamanho: this.filtroTamanho || undefined,
                     }
                     : {
                         aba: 'pedidos',

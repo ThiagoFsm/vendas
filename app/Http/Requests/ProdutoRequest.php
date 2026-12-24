@@ -16,20 +16,46 @@ class ProdutoRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         if ($this->has('valor_produto') && is_string($this->valor_produto)) {
-            $limpo = trim(str_replace(['R$', ' ', "\xC2\xA0"], '', $this->valor_produto));
-            if (str_contains($limpo, ',')) {
-                $limpo = str_replace('.', '', $limpo);
-                $limpo = str_replace(',', '.', $limpo);
+            $valorNormalizado = $this->normalizarValorMonetario($this->valor_produto);
+            $this->merge([
+                'valor_produto' => $valorNormalizado !== null ? $valorNormalizado : $this->valor_produto,
+            ]);
+        }
+
+        $valoresPorTamanho = $this->input('valores_por_tamanho');
+        if (is_array($valoresPorTamanho)) {
+            $normalizados = [];
+            foreach ($valoresPorTamanho as $tamanhoId => $valor) {
+                if (is_string($valor)) {
+                    $valorNormalizado = $this->normalizarValorMonetario($valor);
+                    $normalizados[$tamanhoId] = $valorNormalizado !== null ? $valorNormalizado : $valor;
+                } else {
+                    $normalizados[$tamanhoId] = $valor;
+                }
             }
 
             $this->merge([
-                'valor_produto' => is_numeric($limpo) ? (float) $limpo : $this->valor_produto,
+                'valores_por_tamanho' => $normalizados,
             ]);
         }
     }
 
     public function rules(): array
     {
+        $todosTamanhos = $this->boolean('todos_tamanhos') && $this->route('produto') === null;
+
+        if ($todosTamanhos) {
+            return [
+                'tipo_produto_id' => 'required|integer|exists:tipo_produtos,id',
+                'sabor_id' => 'required|integer|exists:sabores,id',
+                'todos_tamanhos' => 'sometimes|boolean',
+                'valores_por_tamanho' => 'required|array|min:1',
+                'valores_por_tamanho.*' => 'required|numeric|min:0|max:999999.99',
+                'ativo' => 'sometimes|boolean',
+                'ativar_dependencias' => 'sometimes|boolean',
+            ];
+        }
+
         return [
             'tipo_produto_id' => 'required|integer|exists:tipo_produtos,id',
             'sabor_id' => 'required|integer|exists:sabores,id',
@@ -44,6 +70,10 @@ class ProdutoRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            if ($this->boolean('todos_tamanhos') && $this->route('produto') === null) {
                 return;
             }
 
@@ -79,6 +109,28 @@ class ProdutoRequest extends FormRequest
             'valor_produto.numeric' => 'O valor do produto deve ser um número válido.',
             'valor_produto.min' => 'O valor do produto não pode ser negativo.',
             'valor_produto.max' => 'O valor do produto não pode ultrapassar R$ 999.999,99.',
+            'valores_por_tamanho.required' => 'Informe o valor para os tamanhos selecionados.',
+            'valores_por_tamanho.array' => 'Os valores por tamanho informados são inválidos.',
+            'valores_por_tamanho.min' => 'Informe o valor para pelo menos um tamanho.',
+            'valores_por_tamanho.*.required' => 'O valor do produto é obrigatório para todos os tamanhos.',
+            'valores_por_tamanho.*.numeric' => 'O valor do produto deve ser um número válido.',
+            'valores_por_tamanho.*.min' => 'O valor do produto não pode ser negativo.',
+            'valores_por_tamanho.*.max' => 'O valor do produto não pode ultrapassar R$ 999.999,99.',
         ];
+    }
+
+    private function normalizarValorMonetario(string $valor): ?float
+    {
+        $limpo = trim(str_replace(['R$', ' ', "\xC2\xA0"], '', $valor));
+        if ($limpo === '') {
+            return null;
+        }
+
+        if (str_contains($limpo, ',')) {
+            $limpo = str_replace('.', '', $limpo);
+            $limpo = str_replace(',', '.', $limpo);
+        }
+
+        return is_numeric($limpo) ? (float) $limpo : null;
     }
 }

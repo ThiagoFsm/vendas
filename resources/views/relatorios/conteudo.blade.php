@@ -166,23 +166,56 @@
                 <!-- ABA 2: Sobremesas -->
                 <template v-else-if="abaAtiva === 'sobremesas'">
                     <div class="config-filter-bar justify-content-between">
-                        <div class="position-relative" style="width: 360px; max-width: 100%;">
-                            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
-                            <input
-                                type="text"
-                                class="form-control ps-5 pe-5"
-                                v-model="termoBuscaSobremesas"
-                                placeholder="Buscar por sabor..."
-                                style="border-radius: 8px; border: 1.5px solid #d1d5db; min-height: 44px;"
-                            >
+                        <div class="vendas-filter-group">
+                            <div class="position-relative" style="width: 300px; max-width: 100%; flex-shrink: 0;">
+                                <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                                <input
+                                    type="text"
+                                    class="form-control vendas-input ps-5 pe-5"
+                                    v-model="termoBuscaSobremesas"
+                                    placeholder="Buscar por sabor..."
+                                >
+                                <button
+                                    v-if="termoBuscaSobremesas"
+                                    type="button"
+                                    class="btn btn-sm btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none me-2"
+                                    @click="termoBuscaSobremesas = ''"
+                                    title="Limpar busca"
+                                >
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+
+                            <!-- Filtro Sabor -->
+                            <div style="width: 240px; max-width: 100%; flex-shrink: 0;">
+                                <select class="form-select vendas-select" v-model="filtroSabor">
+                                    <option value="">Todos os Sabores</option>
+                                    <option v-for="sabor in saboresDisponiveis" :key="sabor" :value="sabor">
+                                        @{{ sabor }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Filtro Tamanho -->
+                            <div style="width: 200px; max-width: 100%; flex-shrink: 0;">
+                                <select class="form-select vendas-select" v-model="filtroTamanho">
+                                    <option value="">Todos os Tamanhos</option>
+                                    <option v-for="tamanho in tamanhosDisponiveis" :key="tamanho" :value="tamanho">
+                                        @{{ tamanho }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Botão Limpar -->
                             <button
-                                v-if="termoBuscaSobremesas"
+                                v-if="hasFiltrosSobremesasAtivos"
                                 type="button"
-                                class="btn btn-sm btn-link position-absolute top-50 end-0 translate-middle-y text-muted text-decoration-none me-2"
-                                @click="termoBuscaSobremesas = ''"
-                                title="Limpar busca"
+                                class="vendas-btn-limpar"
+                                @click="limparFiltrosSobremesas"
+                                title="Limpar filtros"
                             >
-                                <i class="bi bi-x-lg"></i>
+                                <i class="bi bi-x-circle"></i>
+                                <span>Limpar</span>
                             </button>
                         </div>
 
@@ -209,7 +242,8 @@
                             </tr>
                             <tr v-else-if="sobremesasFiltradas.length === 0">
                                 <td colspan="4" class="text-center py-5 text-muted">
-                                    Nenhuma sobremesa encontrada para o sabor "<strong>@{{ termoBuscaSobremesas }}</strong>".
+                                    <span v-if="termoBuscaSobremesas">Nenhuma sobremesa encontrada para o sabor "<strong>@{{ termoBuscaSobremesas }}</strong>".</span>
+                                    <span v-else>Nenhuma sobremesa encontrada com os filtros selecionados.</span>
                                 </td>
                             </tr>
                             <tr v-else v-for="item in sobremesasFiltradas" :key="item.produto_id" class="text-center">

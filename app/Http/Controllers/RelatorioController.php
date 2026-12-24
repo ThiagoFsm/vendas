@@ -36,8 +36,12 @@ class RelatorioController extends Controller
 
         if ($aba === 'sobremesas') {
             $termo = trim((string) $request->input('termo', ''));
+            $sabor = trim((string) $request->input('sabor', ''));
+            $tamanho = trim((string) $request->input('tamanho', ''));
             $sobremesas = $this->relatorioService->relatorioSobremesasFiltradas([
                 'termo' => $termo,
+                'sabor' => $sabor,
+                'tamanho' => $tamanho,
             ]);
 
             $totalQuantidade = array_reduce(
@@ -47,8 +51,14 @@ class RelatorioController extends Controller
             );
 
             $filtrosAplicados = ['Pedidos ativos'];
+            if ($sabor !== '') {
+                $filtrosAplicados[] = "Sabor: {$sabor}";
+            }
+            if ($tamanho !== '') {
+                $filtrosAplicados[] = "Tamanho: {$tamanho}";
+            }
             if ($termo !== '') {
-                $filtrosAplicados[] = 'Sabor: "' . $termo . '"';
+                $filtrosAplicados[] = 'Busca: "' . $termo . '"';
             }
 
             $pdf = Pdf::loadView('relatorios.pdf', [
