@@ -40,6 +40,17 @@
                         <span v-if="item.pronta_entrega" class="badge-vendas badge-vendas-primary badge-vendas-sm ms-2">
                             <i class="bi bi-lightning-charge-fill"></i> Pronta entrega
                         </span>
+                        <label v-else-if="isEditing && item.produzido_original"
+                               class="d-inline-flex align-items-center gap-1 ms-2 badge-vendas badge-vendas-sm"
+                               :class="item.produzido ? 'badge-vendas-success' : 'badge-vendas-neutral'"
+                               style="cursor: pointer; user-select: none;"
+                               :title="item.produzido ? 'Clique para desmarcar como produzido' : 'Clique para marcar como produzido novamente'">
+                            <input type="checkbox"
+                                   class="form-check-input m-0"
+                                   v-model="item.produzido"
+                                   style="cursor: pointer; width: 0.95em; height: 0.95em;">
+                            <span>@{{ item.produzido ? 'Produzido' : 'Não produzido' }}</span>
+                        </label>
                         <span v-else-if="item.produzido" class="badge-vendas badge-vendas-success badge-vendas-sm ms-2">
                             <i class="bi bi-check-all"></i> Produzido
                         </span>

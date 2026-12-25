@@ -468,6 +468,10 @@ class PedidoService
                 }
             }
 
+            $produzidoInformado = ($emEdicao && array_key_exists('produzido', $produto) && $produto['produzido'] !== null)
+                ? (bool) $produto['produzido']
+                : null;
+
             $pivotExistente = ($pivotId !== null && !isset($pivotsUsados[$pivotId]))
                 ? $pivotsExistentes->get($pivotId)
                 : null;
@@ -486,7 +490,7 @@ class PedidoService
                         'produto_id' => $produtoId,
                         'quantidade' => $quantidade,
                         'valor_unitario' => $valorUnitarioLinha,
-                        'produzido' => null,
+                        'produzido' => $produzidoInformado,
                         'pronta_entrega' => $ehProntaEntrega,
                     ];
                 } else {
@@ -501,7 +505,7 @@ class PedidoService
                     $valorExtra = $valorInformado ?? $valorCatalogo;
                     $mesmoPreco = abs($valorExtra - $valorUnitarioLinha) < 0.001;
                     $mesmaModalidadePE = $ehProntaEntrega === (bool) $pivotExistente->pronta_entrega;
-                    $podeUnificar = $mesmoPreco && $mesmaModalidadePE && ($ehProntaEntrega || !(bool) $pivotExistente->produzido);
+                    $podeUnificar = $mesmoPreco && $mesmaModalidadePE && ($ehProntaEntrega || !(bool) $pivotExistente->produzido || $produzidoInformado === false);
 
                     if ($podeUnificar) {
                         $itens[] = [
@@ -510,7 +514,7 @@ class PedidoService
                             'produto_id' => $produtoId,
                             'quantidade' => $quantidade,
                             'valor_unitario' => $valorUnitarioLinha,
-                            'produzido' => null,
+                            'produzido' => $produzidoInformado,
                             'pronta_entrega' => $ehProntaEntrega,
                         ];
                     } else {
@@ -520,7 +524,7 @@ class PedidoService
                             'produto_id' => $produtoId,
                             'quantidade' => $qtdExistente,
                             'valor_unitario' => $valorUnitarioLinha,
-                            'produzido' => null,
+                            'produzido' => $produzidoInformado,
                             'pronta_entrega' => $ehProntaEntrega,
                         ];
                         $itens[] = [
@@ -554,7 +558,7 @@ class PedidoService
                             'produto_id' => $produtoId,
                             'quantidade' => $qtdDaOrigem,
                             'valor_unitario' => $valorInformado ?? round((float) $origemPivot->valor_unitario, 2),
-                            'produzido' => null,
+                            'produzido' => $produzidoInformado,
                             'pronta_entrega' => $ehProntaEntrega,
                         ];
                     }
@@ -677,6 +681,7 @@ class PedidoService
             $pivotsMantidosIds = [];
             $newProntaEntrega = [];
             $newProduzidoNormal = [];
+            $qtdDesmarcadaProduzido = [];
             $todosStatusProduzido = [];
 
             foreach ($produtos as $item) {
@@ -703,11 +708,17 @@ class PedidoService
                         $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
                         $todosStatusProduzido[] = true;
                     } else {
-                        // Preserva o status autoritativo do banco para evitar sobrescrita por dados obsoletos do frontend
+                        // Permite desmarcar produzido na edição sem enviar para pronta entrega; impede promover para produzido sem passar pela produção
                         $jaProduzidoNoBanco = (bool) $atual->produzido && !(bool) $atual->pronta_entrega;
+                        $desmarcouProduzido = $jaProduzidoNoBanco && $item['produzido'] === false;
+                        $produzidoFinal = $jaProduzidoNoBanco && !$desmarcouProduzido;
                         $qtdExistente = (int) $atual->quantidade;
 
-                        if ($jaProduzidoNoBanco && $qtd > $qtdExistente) {
+                        if ($desmarcouProduzido) {
+                            $qtdDesmarcadaProduzido[$pid] = ($qtdDesmarcadaProduzido[$pid] ?? 0) + min($qtd, $qtdExistente);
+                        }
+
+                        if ($produzidoFinal && $qtd > $qtdExistente) {
                             $atualizacoesExistentes[] = [
                                 'model' => $atual,
                                 'quantidade' => $qtdExistente,
@@ -732,13 +743,13 @@ class PedidoService
                                 'model' => $atual,
                                 'quantidade' => $qtd,
                                 'valor_unitario' => $item['valor_unitario'],
-                                'produzido' => $jaProduzidoNoBanco,
+                                'produzido' => $produzidoFinal,
                                 'pronta_entrega' => false,
                             ];
-                            if ($jaProduzidoNoBanco) {
+                            if ($produzidoFinal) {
                                 $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtd;
                             }
-                            $todosStatusProduzido[] = $jaProduzidoNoBanco;
+                            $todosStatusProduzido[] = $produzidoFinal;
                         }
                     }
                 } else {
@@ -752,8 +763,11 @@ class PedidoService
                             $newProntaEntrega[$pid] = ($newProntaEntrega[$pid] ?? 0) + $qtd;
                         } else {
                             $jaProduzidoOrigem = (bool) $origemAtual->produzido && !(bool) $origemAtual->pronta_entrega;
-                            $produzidoNovo = $jaProduzidoOrigem;
-                            if ($jaProduzidoOrigem) {
+                            $desmarcouOrigem = $jaProduzidoOrigem && $item['produzido'] === false;
+                            $produzidoNovo = $jaProduzidoOrigem && !$desmarcouOrigem;
+                            if ($desmarcouOrigem) {
+                                $qtdDesmarcadaProduzido[$pid] = ($qtdDesmarcadaProduzido[$pid] ?? 0) + $qtd;
+                            } elseif ($produzidoNovo) {
                                 $newProduzidoNormal[$pid] = ($newProduzidoNormal[$pid] ?? 0) + $qtd;
                             }
                         }
@@ -788,14 +802,15 @@ class PedidoService
                 $qtdNovaPE = $newProntaEntrega[$pid] ?? 0;
                 $qtdAntigaProd = $oldProduzidoNormal[$pid] ?? 0;
                 $qtdNovaProd = $newProduzidoNormal[$pid] ?? 0;
+                $qtdRemovidaProd = max(0, $qtdAntigaProd - $qtdNovaProd - ($qtdDesmarcadaProduzido[$pid] ?? 0));
 
                 // Devolve primeiro ao estoque (PE reduzido + itens produzidos removidos) antes de consumir novas unidades
                 if ($qtdAntigaPE > $qtdNovaPE) {
                     $this->prontaEntregaService->adicionar($pid, $qtdAntigaPE - $qtdNovaPE, $pedido->id);
                 }
 
-                if ($qtdAntigaProd > $qtdNovaProd) {
-                    $this->prontaEntregaService->adicionar($pid, $qtdAntigaProd - $qtdNovaProd, $pedido->id);
+                if ($qtdRemovidaProd > 0) {
+                    $this->prontaEntregaService->adicionar($pid, $qtdRemovidaProd, $pedido->id);
                 }
 
                 if ($qtdNovaPE > $qtdAntigaPE) {

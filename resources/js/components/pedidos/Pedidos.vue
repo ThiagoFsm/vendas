@@ -110,6 +110,23 @@
 
                     return true;
                 });
+            },
+
+            resumoPedidosFiltrados() {
+                return this.pedidosFiltrados.reduce((acc, pedido) => {
+                    acc.total_pedidos += 1;
+                    acc.total_qtd += Number(pedido.quantidade_itens) || 0;
+                    acc.total_valor = Number((acc.total_valor + (parseFloat(pedido.valor_total) || 0)).toFixed(2));
+                    acc.total_pago = Number((acc.total_pago + (parseFloat(pedido.valor_antecipado) || 0)).toFixed(2));
+                    acc.total_restante = Number((acc.total_restante + (parseFloat(pedido.valor_restante) || 0)).toFixed(2));
+                    return acc;
+                }, {
+                    total_pedidos: 0,
+                    total_qtd: 0,
+                    total_valor: 0,
+                    total_pago: 0,
+                    total_restante: 0
+                });
             }
         },
 

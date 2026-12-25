@@ -326,6 +326,7 @@ export default {
                             tamanho: p.tamanho ? p.tamanho.descricao : '',
                             quantidade: qtd,
                             produzido: p.pivot ? !!p.pivot.produzido : false,
+                            produzido_original: p.pivot ? (!!p.pivot.produzido && !ehProntaEntrega) : false,
                             pronta_entrega: ehProntaEntrega,
                             valor_unitario: unitVal,
                             valor: Number((qtd * unitVal).toFixed(2))
@@ -439,6 +440,7 @@ export default {
                 valor_unitario: unitVal,
                 valor: valorTotal,
                 produzido: Boolean(produzido),
+                produzido_original: false,
                 pronta_entrega: Boolean(prontaEntrega)
             });
             this.valor_total_itens = Number((this.valor_total_itens + valorTotal).toFixed(2));

@@ -205,6 +205,33 @@
                 </table>
             </div>
         </div>
+        <div
+            v-if="!carregando && pedidosFiltrados.length > 0"
+            class="card-footer bg-light border-top px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-3"
+        >
+            <div class="text-dark">
+                <strong>Total:</strong>
+                @{{ resumoPedidosFiltrados.total_pedidos }} @{{ resumoPedidosFiltrados.total_pedidos === 1 ? 'pedido' : 'pedidos' }}
+                &bull;
+                <strong>@{{ resumoPedidosFiltrados.total_qtd }}</strong> @{{ resumoPedidosFiltrados.total_qtd === 1 ? 'unidade' : 'unidades' }}
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-4">
+                <div>
+                    <span class="text-muted me-1">Pago:</span>
+                    <strong class="text-dark">@{{ formatarValor(resumoPedidosFiltrados.total_pago) }}</strong>
+                </div>
+                <div>
+                    <span class="text-muted me-1">Restante:</span>
+                    <strong :class="resumoPedidosFiltrados.total_restante > 0 ? 'text-danger' : 'text-dark'">
+                        @{{ formatarValor(resumoPedidosFiltrados.total_restante) }}
+                    </strong>
+                </div>
+                <div>
+                    <span class="text-muted me-1">Valor Total:</span>
+                    <strong class="text-success fs-5">@{{ formatarValor(resumoPedidosFiltrados.total_valor) }}</strong>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="d-flex justify-content-end mt-3">
